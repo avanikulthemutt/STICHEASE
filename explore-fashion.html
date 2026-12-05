@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -69,31 +70,68 @@
                 </div>
             </div>
 
-            <!-- FABRIC IMAGE OPTIONS -->
+            <!-- FABRIC IMAGE OPTIONS WITH ZOOM -->
+
             <div class="control-group fabric-control-group">
                 <h3>Choose your fabric</h3>
-                <p class="fabric-description">Select the material you would like for your outfit.</p>
+                <p class="fabric-description">
+                    Select a material for your outfit. Click the image to explore its texture.
+                </p>
 
                 <div class="fabric-grid">
-                    <button type="button" class="fabric-card active" data-key="fabric" data-value="Cotton" aria-label="Select Cotton fabric">
-                        <img src="/images/fabrics/cotton.jpg" alt="Cotton fabric texture" onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+
+                    <button type="button" class="fabric-card active"
+                        data-key="fabric" data-value="Cotton"
+                        aria-label="Select Cotton fabric">
+
+                        <img class="fabric-zoom-img"
+                            src="/images/fabrics/cotton.jpg"
+                            alt="Cotton fabric texture"
+                            data-fabric-name="Cotton"
+                            onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+
                         <span>Cotton</span>
                     </button>
 
-                    <button type="button" class="fabric-card" data-key="fabric" data-value="Silk" aria-label="Select Silk fabric">
-                        <img src="/images/fabrics/silk.jpg" alt="Silk fabric texture" onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+                    <button type="button" class="fabric-card"
+                        data-key="fabric" data-value="Silk"
+                        aria-label="Select Silk fabric">
+
+                        <img class="fabric-zoom-img"
+                            src="/images/fabrics/silk.jpg"
+                            alt="Silk fabric texture"
+                            data-fabric-name="Silk"
+                            onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+
                         <span>Silk</span>
                     </button>
 
-                    <button type="button" class="fabric-card" data-key="fabric" data-value="Chanderi" aria-label="Select Chanderi fabric">
-                        <img src="/images/fabrics/chanderi.jpg" alt="Chanderi fabric texture" onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+                    <button type="button" class="fabric-card"
+                        data-key="fabric" data-value="Chanderi"
+                        aria-label="Select Chanderi fabric">
+
+                        <img class="fabric-zoom-img"
+                            src="/images/fabrics/chanderi.jpg"
+                            alt="Chanderi fabric texture"
+                            data-fabric-name="Chanderi"
+                            onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+
                         <span>Chanderi</span>
                     </button>
 
-                    <button type="button" class="fabric-card" data-key="fabric" data-value="Georgette" aria-label="Select Georgette fabric">
-                        <img src="/images/fabrics/georgette.jpg" alt="Georgette fabric texture" onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+                    <button type="button" class="fabric-card"
+                        data-key="fabric" data-value="Georgette"
+                        aria-label="Select Georgette fabric">
+
+                        <img class="fabric-zoom-img"
+                            src="/images/fabrics/georgette.jpg"
+                            alt="Georgette fabric texture"
+                            data-fabric-name="Georgette"
+                            onerror="this.src='/images/fabrics/image-placeholder.jpg'">
+
                         <span>Georgette</span>
                     </button>
+
                 </div>
             </div>
 
@@ -436,6 +474,66 @@
     </section>
 
 </main>
+
+<!-- AMAZON-STYLE FABRIC ZOOM MODAL -->
+
+<div class="fabric-zoom-modal" id="fabricZoomModal"
+     role="dialog" aria-modal="true"
+     aria-labelledby="fabricZoomTitle"
+     aria-hidden="true">
+
+    <div class="fabric-zoom-content">
+
+        <button type="button"
+                class="fabric-zoom-close"
+                id="fabricZoomClose"
+                aria-label="Close fabric preview">
+            &times;
+        </button>
+
+        <div class="fabric-zoom-heading">
+            <p class="eyebrow">EXPLORE THE DETAILS</p>
+            <h2 id="fabricZoomTitle">Cotton Fabric</h2>
+            <p>Get a closer look at the texture and finish.</p>
+        </div>
+
+        <div class="fabric-zoom-workspace">
+
+            <div class="fabric-zoom-image-container"
+                 id="fabricZoomContainer">
+
+                <img id="fabricZoomPreview"
+                     src=""
+                     alt="Enlarged fabric texture"
+                     draggable="false">
+
+            </div>
+
+            <div class="fabric-zoom-toolbar">
+
+                <button type="button" id="fabricZoomOut"
+                        aria-label="Zoom out">−</button>
+
+                <span id="fabricZoomLevel">100%</span>
+
+                <button type="button" id="fabricZoomIn"
+                        aria-label="Zoom in">+</button>
+
+                <button type="button" id="fabricZoomReset">
+                    Reset
+                </button>
+
+            </div>
+
+        </div>
+
+        <p class="fabric-zoom-hint">
+            Scroll to zoom · Drag to explore · Press ESC to close
+        </p>
+
+    </div>
+
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

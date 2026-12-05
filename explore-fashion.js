@@ -2,6 +2,7 @@
 /* =========================================
    STITCHEASE - CUSTOMISATION STUDIO
    Updated outfit previews + Saved Designs
+   + AMAZON-STYLE FABRIC IMAGE ZOOM
 ========================================= */
 
 const $ = id => document.getElementById(id);
@@ -74,8 +75,6 @@ let fitPreference = "Regular";
 let measurements = readSavedMeasurements();
 let savedDesigns = readSavedDesigns();
 let toastTimer = null;
-
-/* NEW: Price stays hidden until customisation begins. */
 let hasStartedDesigning = false;
 
 const modelProfile = {
@@ -109,11 +108,8 @@ function removeUnwantedFeatures() {
     ).forEach(element => {
         const card = element.closest(".ai-card");
 
-        if (card) {
-            card.remove();
-        } else {
-            element.remove();
-        }
+        if (card) card.remove();
+        else element.remove();
     });
 
     const aiPanel = document.querySelector(".ai-panel");
@@ -279,7 +275,6 @@ function initialiseDesignOptions() {
             }
 
             design[optionKey] = value;
-
             hasStartedDesigning = true;
 
             document.querySelectorAll(
@@ -597,6 +592,7 @@ function updateMeasurementPreview() {
     const scales = getPreviewScales();
 
     const heightScale = clamp(modelProfile.height / 160, 0.94, 1.06);
+
     $("modelFigure")?.setAttribute(
         "transform",
         `translate(130 220) scale(1 ${heightScale}) translate(-130 -220)`
@@ -895,10 +891,7 @@ function renderGarment() {
     } else if (design.garment === "Lehenga") {
         garmentPath = getBlousePath();
 
-        addBottomGarment(
-            getLehengaSkirtPath(),
-            colour
-        );
+        addBottomGarment(getLehengaSkirtPath(), colour);
 
     } else if (design.garment === "Co-ord set") {
         garmentPath = getCoOrdTopPath();
@@ -978,7 +971,6 @@ function renderDesign() {
         $("selectedColour").textContent = design.colourName;
     }
 
-    /* UPDATED PRICE DISPLAY */
     if ($("estimatedPrice")) {
         $("estimatedPrice").textContent = hasStartedDesigning
             ? formatMoney(calculatePrice())
@@ -1363,7 +1355,6 @@ function editSavedDesign(id) {
     loadMeasurementsIntoInputs();
     createColourSwatches();
 
-    /* Show price when loading an existing saved design. */
     hasStartedDesigning = true;
 
     renderDesign();
@@ -1408,6 +1399,212 @@ $("bookFitting")?.addEventListener("click", () => {
 
 
 /* =========================================
+   AMAZON-STYLE FABRIC IMAGE ZOOM
+========================================= */
+
+function initialiseFabricZoom() {
+    const modal = $("fabricZoomModal");
+    const closeButton = $("fabricZoomClose");
+    const title = $("fabricZoomTitle");
+    const container = $("fabricZoomContainer");
+    const preview = $("fabricZoomPreview");
+
+    const zoomInButton = $("fabricZoomIn");
+    const zoomOutButton = $("fabricZoomOut");
+    const resetButton = $("fabricZoomReset");
+    const zoomLevel = $("fabricZoomLevel");
+
+    if (
+        !modal || !closeButton || !title ||
+        !container || !preview
+    ) {
+        console.warn(
+            "Fabric zoom modal elements are missing from explore-fashion.html"
+        );
+        return;
+    }
+
+    let scale = 1;
+    const MIN_ZOOM = 1;
+    const MAX_ZOOM = 4;
+    const ZOOM_STEP = 0.25;
+
+    let positionX = 0;
+    let positionY = 0;
+
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let initialX = 0;
+    let initialY = 0;
+
+    function updateZoom() {
+        preview.style.transform =
+            `translate(${positionX}px, ${positionY}px) scale(${scale})`;
+
+        if (zoomLevel) {
+            zoomLevel.textContent = `${Math.round(scale * 100)}%`;
+        }
+
+        container.style.cursor = scale > 1 ? "grab" : "default";
+    }
+
+    function resetZoom() {
+        scale = 1;
+        positionX = 0;
+        positionY = 0;
+        updateZoom();
+    }
+
+    function changeZoom(amount) {
+        const previousScale = scale;
+
+        scale = clamp(
+            scale + amount,
+            MIN_ZOOM,
+            MAX_ZOOM
+        );
+
+        if (scale === 1) {
+            positionX = 0;
+            positionY = 0;
+        } else if (previousScale === 1) {
+            positionX = 0;
+            positionY = 0;
+        }
+
+        updateZoom();
+    }
+
+    function openZoom(image) {
+        const imageSource = image.currentSrc || image.src;
+
+        if (!imageSource) return;
+
+        const fabricCard = image.closest(".fabric-card");
+        const fabricName =
+            image.dataset.fabricName ||
+            fabricCard?.querySelector("span")?.textContent?.trim() ||
+            image.alt ||
+            "Fabric";
+
+        preview.src = imageSource;
+        preview.alt = `${fabricName} fabric enlarged`;
+        title.textContent = `${fabricName} Fabric`;
+
+        resetZoom();
+
+        modal.classList.add("active");
+        modal.setAttribute("aria-hidden", "false");
+
+        document.body.style.overflow = "hidden";
+
+        closeButton.focus();
+    }
+
+    function closeZoom() {
+        modal.classList.remove("active");
+        modal.setAttribute("aria-hidden", "true");
+
+        document.body.style.overflow = "";
+
+        resetZoom();
+    }
+
+    /* Open image when a fabric photo is clicked. */
+
+    document.querySelectorAll(".fabric-zoom-img").forEach(image => {
+        image.addEventListener("click", event => {
+            event.preventDefault();
+            openZoom(image);
+        });
+    });
+
+    /* Zoom buttons. */
+
+    zoomInButton?.addEventListener("click", () => {
+        changeZoom(ZOOM_STEP);
+    });
+
+    zoomOutButton?.addEventListener("click", () => {
+        changeZoom(-ZOOM_STEP);
+    });
+
+    resetButton?.addEventListener("click", resetZoom);
+
+    /* Mouse wheel zoom. */
+
+    container.addEventListener("wheel", event => {
+        event.preventDefault();
+
+        changeZoom(
+            event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP
+        );
+    }, { passive: false });
+
+    /* Drag enlarged fabric image. */
+
+    container.addEventListener("pointerdown", event => {
+        if (scale <= 1) return;
+
+        dragging = true;
+
+        startX = event.clientX;
+        startY = event.clientY;
+
+        initialX = positionX;
+        initialY = positionY;
+
+        container.classList.add("dragging");
+        container.setPointerCapture(event.pointerId);
+    });
+
+    container.addEventListener("pointermove", event => {
+        if (!dragging) return;
+
+        positionX = initialX + (event.clientX - startX);
+        positionY = initialY + (event.clientY - startY);
+
+        updateZoom();
+    });
+
+    function stopDragging() {
+        dragging = false;
+        container.classList.remove("dragging");
+    }
+
+    container.addEventListener("pointerup", stopDragging);
+    container.addEventListener("pointercancel", stopDragging);
+    container.addEventListener("lostpointercapture", stopDragging);
+
+    /* Close button. */
+
+    closeButton.addEventListener("click", closeZoom);
+
+    /* Close when clicking outside the image popup. */
+
+    modal.addEventListener("click", event => {
+        if (event.target === modal) {
+            closeZoom();
+        }
+    });
+
+    /* Close using Escape. */
+
+    document.addEventListener("keydown", event => {
+        if (
+            event.key === "Escape" &&
+            modal.classList.contains("active")
+        ) {
+            closeZoom();
+        }
+    });
+
+    updateZoom();
+}
+
+
+/* =========================================
    INITIALISE MEASUREMENTS
 ========================================= */
 
@@ -1443,6 +1640,10 @@ function initialiseStudio() {
     initialiseStyleSuggestions();
 
     createColourSwatches();
+
+    /* NEW: Initialise Amazon-style fabric zoom. */
+    initialiseFabricZoom();
+
     renderDesign();
     displaySavedDesigns();
 }
