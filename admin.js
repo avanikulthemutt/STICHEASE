@@ -1793,9 +1793,7 @@ const originalShowPageForFabrics = window.showPage;
         });
     }
     document.addEventListener("DOMContentLoaded", repairFabricPurchaseColumn);
-    const observer = new MutationObserver(() => repairFabricPurchaseColumn());
-    document.addEventListener("DOMContentLoaded", () =>
-        observer.observe(document.body, {childList: true, subtree: true})
-    );
-    setTimeout(repairFabricPurchaseColumn, 1500);
+    document.addEventListener("DOMContentLoaded", () => {
+        setTimeout(repairFabricPurchaseColumn, 500);
+    });
 })();
