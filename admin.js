@@ -1616,3 +1616,113 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 })();
+
+// ===== FABRIC INVENTORY FIX =====
+let fabricRecords = [];
+
+async function loadFabrics() {
+    const body = document.querySelector("#fabrics tbody");
+    const count = document.getElementById("fabricCount");
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="7">Loading fabrics...</td></tr>';
+    try {
+        const data = await apiRequest("/api/admin/fabrics");
+        fabricRecords = data.fabrics || [];
+        renderFabrics();
+    } catch (error) {
+        body.innerHTML = `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
+        if (count) count.textContent = "Unable to load fabrics";
+    }
+}
+
+function renderFabrics() {
+    const body = document.querySelector("#fabrics tbody");
+    const count = document.getElementById("fabricCount");
+    if (!body) return;
+    const search = (document.getElementById("fabricSearch")?.value || "").toLowerCase();
+    const rows = fabricRecords.filter(f =>
+        `${f.name} ${f.fabric_type}`.toLowerCase().includes(search)
+    );
+    if (count) count.textContent = `${rows.length} fabrics`;
+    body.innerHTML = rows.length ? rows.map(f => `
+        <tr>
+            <td>${Number(f.id)}</td>
+            <td>${escapeHTML(f.name)}</td>
+            <td>${escapeHTML(f.fabric_type)}</td>
+            <td>${Number(f.quantity)}</td>
+            <td>${Number(f.low_stock_threshold)}</td>
+            <td>${escapeHTML(f.stock_status || "Available")}</td>
+            <td>
+                <button type="button" onclick="editFabric(${Number(f.id)})">Edit</button>
+                <button type="button" onclick="deleteFabric(${Number(f.id)})">Delete</button>
+            </td>
+        </tr>`).join("") :
+        '<tr><td colspan="7">No fabrics found. Add your first fabric above.</td></tr>';
+}
+
+function resetFabricForm() {
+    document.getElementById("fabricForm")?.reset();
+    document.getElementById("fabricId").value = "";
+    document.getElementById("fabricFormTitle").textContent = "Add New Fabric";
+    document.getElementById("fabricSubmitButton").innerHTML = "Add Fabric";
+    document.getElementById("fabricCancelButton").hidden = true;
+}
+
+function editFabric(id) {
+    const f = fabricRecords.find(item => Number(item.id) === Number(id));
+    if (!f) return;
+    document.getElementById("fabricId").value = f.id;
+    document.getElementById("fabricName").value = f.name;
+    document.getElementById("fabricType").value = f.fabric_type;
+    document.getElementById("fabricQuantity").value = f.quantity;
+    document.getElementById("fabricLowStock").value = f.low_stock_threshold;
+    document.getElementById("fabricFormTitle").textContent = "Edit Fabric";
+    document.getElementById("fabricSubmitButton").textContent = "Update Fabric";
+    document.getElementById("fabricCancelButton").hidden = false;
+    document.getElementById("fabrics").scrollIntoView({behavior:"smooth"});
+}
+
+async function deleteFabric(id) {
+    if (!confirm("Delete this fabric from inventory?")) return;
+    try {
+        await apiRequest(`/api/admin/fabrics/${id}`, {method:"DELETE"});
+        await loadFabrics();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("fabricForm");
+    if (!form || form.dataset.fabricConnected) return;
+    form.dataset.fabricConnected = "1";
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const id = document.getElementById("fabricId").value;
+        const payload = {
+            name: document.getElementById("fabricName").value.trim(),
+            fabric_type: document.getElementById("fabricType").value,
+            quantity: document.getElementById("fabricQuantity").value,
+            low_stock_threshold: document.getElementById("fabricLowStock").value
+        };
+        const message = document.getElementById("fabricMessage");
+        try {
+            await apiRequest(id ? `/api/admin/fabrics/${id}` : "/api/admin/fabrics", {
+                method: id ? "PATCH" : "POST",
+                body: JSON.stringify(payload)
+            });
+            message.textContent = id ? "Fabric updated successfully." : "Fabric added successfully.";
+            message.style.color = "green";
+            resetFabricForm();
+            await loadFabrics();
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "red";
+        }
+    });
+    document.getElementById("fabricSearch")?.addEventListener("input", renderFabrics);
+    document.getElementById("fabricCancelButton")?.addEventListener("click", resetFabricForm);
+    loadFabrics();
+});
+
+const originalShowPageForFabrics = window.showPage;
