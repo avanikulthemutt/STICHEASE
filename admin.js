@@ -1727,28 +1727,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
 const originalShowPageForFabrics = window.showPage;
 
-
-// fabric-purchase-action-injected
-(function () {
-    async function addFabricPurchaseControls() {
+// Single Fabric Purchase column and button
+(() => {
+    async function repairFabricPurchaseColumn() {
         document.querySelectorAll("table").forEach(table => {
-            const headers = Array.from(table.querySelectorAll("thead th"));
-            const fabricIndex = headers.findIndex(th => th.textContent.trim().toLowerCase() === "fabric");
+            const headers = [...table.querySelectorAll("thead th")];
+            const fabricIndex = headers.findIndex(h => h.textContent.trim().toLowerCase() === "fabric");
             if (fabricIndex < 0) return;
 
-            if (!headers.some(th => th.textContent.trim() === "FABRIC PURCHASE")) {
-                const th = document.createElement("th");
-                th.textContent = "FABRIC PURCHASE";
-                headers[fabricIndex].after(th);
-            }
+            // Remove any old/duplicate injected purchase columns and buttons.
+            headers.filter(h => h.textContent.trim().toLowerCase() === "fabric purchase")
+                .forEach(h => h.remove());
+            table.querySelectorAll("tbody tr").forEach(row => {
+                [...row.children].forEach(cell => {
+                    if (cell.querySelector("button") &&
+                        /mark as purchased|fabric purchased|saving/i.test(cell.textContent)) cell.remove();
+                });
+            });
+
+            const freshHeaders = [...table.querySelectorAll("thead th")];
+            const fi = freshHeaders.findIndex(h => h.textContent.trim().toLowerCase() === "fabric");
+            if (fi < 0) return;
+            const purchaseHeader = document.createElement("th");
+            purchaseHeader.textContent = "FABRIC PURCHASE";
+            purchaseHeader.dataset.fabricPurchaseColumn = "1";
+            freshHeaders[fi].after(purchaseHeader);
 
             table.querySelectorAll("tbody tr").forEach(row => {
-                const cells = Array.from(row.children);
-                if (row.dataset.fabricPurchaseAdded === "1" || !cells[fabricIndex]) return;
-                const first = cells[0]?.textContent || "";
-                const match = first.match(/\d+/);
-                if (!match) return;
-                const orderId = Number(match[0]);
+                const cells = [...row.children];
+                const fabricCell = cells[fi];
+                const idMatch = (cells[0]?.textContent || "").match(/#?(\d+)/);
+                if (!fabricCell || !idMatch) return;
+                const orderId = Number(idMatch[1]);
                 const td = document.createElement("td");
                 const btn = document.createElement("button");
                 btn.type = "button";
@@ -1760,75 +1770,32 @@ const originalShowPageForFabrics = window.showPage;
                         const response = await fetch(`/api/admin/orders/${orderId}/fabric-purchased`, {
                             method: "PATCH",
                             credentials: "same-origin",
-                            headers: {"Content-Type": "application/json"}
+                            headers: {"Accept": "application/json"}
                         });
-                        const result = await response.json();
-                        if (!response.ok) throw new Error(result.error || "Could not save purchase status");
+                        const raw = await response.text();
+                        let result = {};
+                        try { result = JSON.parse(raw); } catch (_) {
+                            throw new Error("Server returned an invalid response. Check Railway deployment.");
+                        }
+                        if (!response.ok || !result.success) {
+                            throw new Error(result.error || `Save failed (${response.status})`);
+                        }
                         btn.textContent = "Fabric Purchased ✓";
-                        btn.disabled = true;
                     } catch (error) {
+                        btn.disabled = false;
+                        btn.textContent = "Mark as Purchased";
                         alert(error.message);
-                        btn.disabled = false;
-                        btn.textContent = "Mark as Purchased";
                     }
                 });
                 td.appendChild(btn);
-                cells[fabricIndex].after(td);
-                row.dataset.fabricPurchaseAdded = "1";
+                fabricCell.after(td);
             });
         });
     }
-    document.addEventListener("DOMContentLoaded", addFabricPurchaseControls);
-    new MutationObserver(addFabricPurchaseControls).observe(document.documentElement, {childList:true, subtree:true});
-    setTimeout(addFabricPurchaseControls, 1000);
-})();
-
-
-// fabric-purchase-control-v2
-(() => {
-    async function addFabricPurchaseButtons() {
-        document.querySelectorAll("table").forEach(table => {
-            const headers = [...table.querySelectorAll("thead th")];
-            const fi = headers.findIndex(h => h.textContent.trim().toLowerCase() === "fabric");
-            if (fi < 0 || !headers.some(h => h.textContent.toLowerCase().includes("delivery status"))) return;
-            if (!headers.some(h => h.textContent.trim().toLowerCase() === "fabric purchase")) {
-                const th = document.createElement("th");
-                th.textContent = "FABRIC PURCHASE";
-                headers[fi].after(th);
-            }
-            table.querySelectorAll("tbody tr").forEach(row => {
-                if (row.dataset.fabricPurchaseV2) return;
-                const cells = [...row.children];
-                const idMatch = (cells[0]?.textContent || "").match(/\d+/);
-                if (!idMatch || !cells[fi]) return;
-                const id = Number(idMatch[0]);
-                const td = document.createElement("td");
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.textContent = "Mark as Purchased";
-                btn.addEventListener("click", async () => {
-                    btn.disabled = true;
-                    btn.textContent = "Saving...";
-                    try {
-                        const r = await fetch(`/api/admin/orders/${id}/fabric-purchased`, {
-                            method: "PATCH", credentials: "same-origin"
-                        });
-                        const d = await r.json();
-                        if (!r.ok) throw new Error(d.error || "Could not save");
-                        btn.textContent = "Fabric Purchased ✓";
-                    } catch (e) {
-                        btn.disabled = false;
-                        btn.textContent = "Mark as Purchased";
-                        alert(e.message);
-                    }
-                });
-                td.appendChild(btn);
-                cells[fi].after(td);
-                row.dataset.fabricPurchaseV2 = "1";
-            });
-        });
-    }
-    document.addEventListener("DOMContentLoaded", addFabricPurchaseButtons);
-    new MutationObserver(addFabricPurchaseButtons).observe(document.documentElement, {childList:true,subtree:true});
-    setTimeout(addFabricPurchaseButtons, 1200);
+    document.addEventListener("DOMContentLoaded", repairFabricPurchaseColumn);
+    const observer = new MutationObserver(() => repairFabricPurchaseColumn());
+    document.addEventListener("DOMContentLoaded", () =>
+        observer.observe(document.body, {childList: true, subtree: true})
+    );
+    setTimeout(repairFabricPurchaseColumn, 1500);
 })();

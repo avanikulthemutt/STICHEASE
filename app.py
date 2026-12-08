@@ -1536,6 +1536,8 @@ def mark_order_fabric_purchased(order_id):
     auth = admin_required()
     if auth:
         return auth
+    conn = None
+    cur = None
     try:
         ensure_fabric_purchase_column()
         conn = get_db_connection()
@@ -1543,13 +1545,18 @@ def mark_order_fabric_purchased(order_id):
         cur.execute("UPDATE custom_orders SET fabric_purchased = 1 WHERE id = %s", (order_id,))
         if cur.rowcount == 0:
             conn.rollback()
-            return jsonify({"error": "Order not found"}), 404
+            return jsonify({"success": False, "error": "Order not found"}), 404
         conn.commit()
-        cur.close()
-        conn.close()
         return jsonify({"success": True, "fabric_purchased": True, "message": "Fabric marked as purchased"})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        if conn:
+            conn.rollback()
+        return jsonify({"success": False, "error": str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
 
 @app.route("/api/admin/orders/<int:order_id>/delivery", methods=["PATCH"])
