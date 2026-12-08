@@ -1251,7 +1251,8 @@ function renderOffers() {
                     <button class="offer-action-btn"
                         onclick="editOffer(${Number(offer.id)})">Edit</button>
                     <button class="offer-action-btn delete"
-                        onclick="deleteOffer(${Number(offer.id)})">Delete</button>
+                        data-delete-offer="${Number(offer.id)}"
+                        type="button">Delete</button>
                 </td>
             </tr>
         `;
@@ -1340,6 +1341,14 @@ function resetOfferForm() {
     document.getElementById("offerStart").value = localToday;
     document.getElementById("offerEnd").value = localToday;
 }
+
+document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-delete-offer]");
+    if (!button) return;
+
+    event.preventDefault();
+    deleteOffer(button.dataset.deleteOffer);
+});
 
 async function deleteOffer(offerId) {
     const offer = offerRecords.find(item => Number(item.id) === Number(offerId));
