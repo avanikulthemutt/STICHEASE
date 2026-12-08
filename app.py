@@ -2565,10 +2565,11 @@ def ensure_support_tables(cursor):
     """)
 
 
-    cursor.execute("""
-        ALTER TABLE support_staff
-        ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1
-    """)
+    cursor.execute("SHOW COLUMNS FROM support_staff LIKE 'is_active'")
+    if not cursor.fetchone():
+        cursor.execute(
+            "ALTER TABLE support_staff ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1"
+        )
     cursor.execute("""
         INSERT INTO support_staff (full_name, email, password_hash)
         VALUES (%s, %s, %s)
