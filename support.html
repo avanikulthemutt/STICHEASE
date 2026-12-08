@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stitchease | Customer Support</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+:root {
+    --cream:#FFF9EA; --white:#fffefa; --gold:#E9B936;
+    --gold-light:#FFF0BD; --ink:#303030; --muted:#777;
+    --line:#EDE4D1; --green:#477653; --red:#A84E43;
+}
+* {box-sizing:border-box;margin:0;padding:0}
+body {font-family:"DM Sans",sans-serif;background:var(--cream);color:var(--ink);min-height:100vh}
+button,input,select,textarea {font:inherit}
+button {cursor:pointer}
+[hidden] {display:none!important}
+.login-wrap {min-height:100vh;display:grid;place-items:center;padding:20px}
+.login-card {background:white;border:1px solid var(--line);border-radius:18px;padding:38px;width:100%;max-width:420px;box-shadow:0 12px 40px #3020100d}
+.brand {font:700 29px "Playfair Display",serif;text-align:center;margin-bottom:8px}
+.brand span {color:var(--gold)}
+.subtitle {text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+.field {margin-bottom:17px}
+.field label {display:block;font-size:12px;font-weight:700;margin-bottom:7px}
+.field input,.field select,.field textarea {width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:white;outline:none}
+.field input:focus,.field textarea:focus {border-color:var(--gold)}
+.btn {border:0;border-radius:8px;padding:12px 17px;font-weight:700;font-size:12px}
+.btn-primary {background:var(--ink);color:white}
+.btn-primary:hover {background:#555}
+.btn-full {width:100%}
+.message {font-size:12px;margin-top:12px;color:var(--red);text-align:center}
+.back {display:block;text-align:center;margin-top:22px;color:var(--ink);font-size:12px;text-decoration:none}
+.layout {display:flex;min-height:100vh}
+.sidebar {width:245px;background:#FFF4D9;border-right:1px solid var(--line);padding:25px 17px;display:flex;flex-direction:column}
+.logo {font:700 25px "Playfair Display",serif;padding:5px 10px 25px;border-bottom:1px solid var(--line)}
+.logo span {color:var(--gold)}
+.role {font-size:10px;letter-spacing:1.7px;color:var(--muted);font-weight:700;padding:25px 10px 12px}
+.nav button {width:100%;border:0;background:transparent;padding:12px;border-radius:8px;text-align:left;font-size:13px;color:#555;display:flex;gap:12px;align-items:center;margin-bottom:4px}
+.nav button.active,.nav button:hover {background:var(--gold-light);color:var(--ink)}
+.sidebar-bottom {margin-top:auto;border-top:1px solid var(--line);padding-top:18px}
+.main {flex:1;min-width:0;padding:30px}
+.topbar {display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:28px}
+h1 {font:700 27px "Playfair Display",serif}
+.welcome {font-size:12px;color:var(--muted);margin-top:5px}
+.cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:25px}
+.stat {background:white;border:1px solid var(--line);border-radius:12px;padding:20px}
+.stat small {font-size:11px;color:var(--muted)}
+.stat strong {display:block;font-size:27px;margin-top:9px}
+.panel {background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px}
+.panel-head {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.panel h2 {font:700 18px "Playfair Display",serif}
+.filters {display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.filters input,.filters select {padding:10px;border:1px solid var(--line);border-radius:8px;min-width:160px}
+.table-wrap {overflow-x:auto}
+table {width:100%;border-collapse:collapse;min-width:650px}
+th,td {padding:13px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+th {color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7px}
+.status {display:inline-block;border-radius:20px;padding:5px 9px;background:#f3f0e8;font-size:10px;font-weight:700}
+.status.open {background:#fff0bd}
+.status.in-progress {background:#eaf0fb}
+.status.resolved {background:#e8f1e6}
+.action {border:1px solid var(--line);background:white;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:700}
+.action:hover {background:var(--gold-light)}
+.empty {padding:30px;text-align:center;color:var(--muted);font-size:13px}
+.detail-grid {display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.detail-box {background:var(--cream);border-radius:8px;padding:13px;font-size:12px}
+.detail-box small {display:block;color:var(--muted);margin-bottom:5px}
+@media(max-width:850px){.sidebar{width:190px}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.layout{display:block}.sidebar{width:100%;min-height:auto}.sidebar-bottom{margin-top:15px}.main{padding:18px}.cards{gap:9px}.stat{padding:14px}.detail-grid{grid-template-columns:1fr}.topbar{align-items:flex-start}}
+</style>
+</head>
+<body>
+
+<section id="loginScreen" class="login-wrap">
+    <div class="login-card">
+        <div class="brand">Stitch<span>ease</span></div>
+        <p class="subtitle">CUSTOMER SUPPORT PORTAL</p>
+        <form id="loginForm">
+            <div class="field">
+                <label for="email">Staff email</label>
+                <input id="email" type="email" required placeholder="Enter your staff email">
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" type="password" required placeholder="Enter your password">
+            </div>
+            <button class="btn btn-primary btn-full" type="submit">Sign in to Support</button>
+            <p id="loginMessage" class="message" role="status"></p>
+        </form>
+        <a class="back" href="/">← Back to website</a>
+    </div>
+</section>
+
+<section id="dashboard" class="layout" hidden>
+    <aside class="sidebar">
+        <div class="logo">Stitch<span>ease</span></div>
+        <div class="role">SUPPORT WORKSPACE</div>
+        <nav class="nav">
+            <button class="active" data-view="overview"><i data-lucide="layout-dashboard"></i> Overview</button>
+            <button data-view="tickets"><i data-lucide="ticket"></i> Support Tickets</button>
+        </nav>
+        <div class="sidebar-bottom">
+            <button class="action" id="logoutBtn">↪ Sign out</button>
+            <a class="back" href="/">← Back to website</a>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <h1 id="pageTitle">Support Overview</h1>
+                <p class="welcome">Welcome, <span id="staffName">Support Staff</span></p>
+            </div>
+            <button class="action" id="refreshBtn">↻ Refresh</button>
+        </header>
+
+        <section id="overviewView">
+            <div class="cards">
+                <div class="stat"><small>Total Tickets</small><strong id="totalCount">0</strong></div>
+                <div class="stat"><small>Open</small><strong id="openCount">0</strong></div>
+                <div class="stat"><small>In Progress</small><strong id="progressCount">0</strong></div>
+                <div class="stat"><small>Resolved</small><strong id="resolvedCount">0</strong></div>
+            </div>
+            <div class="panel">
+                <div class="panel-head"><h2>Recent Support Tickets</h2><button class="action" data-view="tickets">View all</button></div>
+                <div id="recentTickets" class="empty">Loading tickets...</div>
+            </div>
+        </section>
+
+        <section id="ticketsView" hidden>
+            <div class="panel">
+                <div class="panel-head"><h2>Customer Support Tickets</h2></div>
+                <div class="filters">
+                    <input id="ticketSearch" type="search" placeholder="Search tickets or customers">
+                    <select id="statusFilter">
+                        <option value="">All statuses</option>
+                        <option>Open</option>
+                        <option>In Progress</option>
+                        <option>Resolved</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Ticket</th><th>Customer</th><th>Subject</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody id="ticketRows"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="ticketDetail" class="panel" hidden>
+                <div class="panel-head"><h2>Ticket Details</h2><button class="action" id="closeDetail">Close</button></div>
+                <div id="ticketInfo"></div>
+                <div class="field" style="margin-top:18px">
+                    <label for="ticketReply">Support reply / internal note</label>
+                    <textarea id="ticketReply" rows="4" placeholder="Enter your response..."></textarea>
+                </div>
+                <div class="field">
+                    <label for="ticketStatus">Update status</label>
+                    <select id="ticketStatus"><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+                </div>
+                <button class="btn btn-primary" id="saveTicket">Save Update</button>
+                <p id="ticketMessage" class="message"></p>
+            </div>
+        </section>
+    </main>
+</section>
+
+<script src="/support.js?v=1"></script>
+<script>if(window.lucide) lucide.createIcons();</script>
+</body>
+</html>

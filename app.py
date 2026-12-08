@@ -34,6 +34,16 @@ def about_page():
     return send_from_directory(app.root_path, "about.html")
 
 
+@app.route("/support")
+def support_home():
+    return send_from_directory(app.root_path, "support.html")
+
+
+@app.route("/support.js")
+def support_javascript():
+    return send_from_directory(app.root_path, "support.js")
+
+
 @app.route("/admin")
 def admin_home():
     return send_from_directory(app.root_path, "admin.html")
@@ -2513,6 +2523,373 @@ def delete_admin_review(review_id):
         app.logger.exception("Deleting customer review failed")
         return jsonify({"error": "Could not delete the review."}), 500
 
+    finally:
+        close_db(cursor, connection)
+
+
+
+
+# ====================================================
+#               CUSTOMER SUPPORT MODULE
+# ====================================================
+
+def support_required():
+    return session.get("support_staff_id") is not None
+
+
+def ensure_support_tables(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS support_staff (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            full_name VARCHAR(150) NOT NULL,
+            email VARCHAR(150) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS support_tickets (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            customer_id INT NOT NULL,
+            subject VARCHAR(200) NOT NULL,
+            message TEXT NOT NULL,
+            reply TEXT,
+            status VARCHAR(30) NOT NULL DEFAULT 'Open',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_support_status (status),
+            INDEX idx_support_customer (customer_id)
+        )
+    """)
+
+
+# ADMIN: CREATE SUPPORT STAFF ACCOUNT
+@app.route("/api/admin/support-staff", methods=["POST"])
+def create_support_staff():
+    if not admin_required():
+        return jsonify({"error": "Administrator login required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    password = data.get("password", "")
+
+    if not name or not email or not isinstance(password, str):
+        return jsonify({"error": "Name, email and password are required."}), 400
+
+    if len(password) < 8:
+        return jsonify({"error": "Password must contain at least 8 characters."}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_support_tables(cursor)
+
+        password_hash = generate_password_hash(
+            password, method="pbkdf2:sha256"
+        )
+
+        cursor.execute("""
+            INSERT INTO support_staff (full_name, email, password_hash)
+            VALUES (%s, %s, %s)
+        """, (name, email, password_hash))
+
+        connection.commit()
+        return jsonify({"message": "Support staff account created successfully."}), 201
+
+    except mysql.connector.IntegrityError:
+        return jsonify({"error": "A support account with this email already exists."}), 409
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Creating support staff failed")
+        return jsonify({"error": "Could not create support staff account."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+# SUPPORT STAFF LOGIN
+
+
+@app.route("/api/admin/support-staff", methods=["GET"])
+def list_support_staff():
+    if not admin_required():
+        return jsonify({"error": "Admin access required."}), 401
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+        cursor.execute("""
+            SELECT id, full_name, email, is_active, created_at
+            FROM support_staff
+            ORDER BY created_at DESC, id DESC
+        """)
+        staff = cursor.fetchall()
+        return jsonify({"staff": staff})
+    except Exception:
+        app.logger.exception("Loading support staff failed")
+        return jsonify({"error": "Could not load support staff."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/admin/support-staff/<int:staff_id>", methods=["PATCH"])
+def update_support_staff_status(staff_id):
+    if not admin_required():
+        return jsonify({"error": "Admin access required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    if "is_active" not in data:
+        return jsonify({"error": "Account status is required."}), 400
+
+    active = data.get("is_active")
+    if not isinstance(active, bool):
+        return jsonify({"error": "Invalid account status."}), 400
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+
+        cursor.execute(
+            "UPDATE support_staff SET is_active = %s WHERE id = %s",
+            (1 if active else 0, staff_id)
+        )
+
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "SELECT id FROM support_staff WHERE id = %s",
+                (staff_id,)
+            )
+            if not cursor.fetchone():
+                return jsonify({"error": "Staff account not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Staff account status updated."})
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Updating support staff status failed")
+        return jsonify({"error": "Could not update staff account."}), 500
+    finally:
+        close_db(cursor, connection)
+
+@app.route("/api/support/login", methods=["POST"])
+def login_support_staff():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip().lower()
+    password = data.get("password", "")
+
+    if not email or not isinstance(password, str) or not password:
+        return jsonify({"error": "Enter your staff email and password."}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+
+        cursor.execute("""
+            SELECT id, full_name, email, password_hash
+            FROM support_staff WHERE email = %s
+        """, (email,))
+        staff = cursor.fetchone()
+
+        if not staff or not check_password_hash(staff["password_hash"], password):
+            return jsonify({"error": "Invalid support email or password."}), 401
+
+        session.clear()
+        session["support_staff_id"] = staff["id"]
+
+        return jsonify({
+            "message": "Support login successful.",
+            "staff": {
+                "id": staff["id"],
+                "name": staff["full_name"],
+                "email": staff["email"]
+            }
+        })
+    except Exception:
+        app.logger.exception("Support login failed")
+        return jsonify({"error": "Could not log in to Customer Support."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/support/me", methods=["GET"])
+def current_support_staff():
+    if not support_required():
+        return jsonify({"error": "Please log in to Customer Support."}), 401
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+
+        cursor.execute("""
+            SELECT id, full_name, email
+            FROM support_staff WHERE id = %s
+        """, (session["support_staff_id"],))
+        staff = cursor.fetchone()
+
+        if not staff:
+            session.clear()
+            return jsonify({"error": "Support account not found."}), 404
+
+        return jsonify({
+            "staff": {
+                "id": staff["id"],
+                "name": staff["full_name"],
+                "email": staff["email"]
+            }
+        })
+    except Exception:
+        app.logger.exception("Checking support session failed")
+        return jsonify({"error": "Could not verify support session."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/support/logout", methods=["POST"])
+def logout_support_staff():
+    session.pop("support_staff_id", None)
+    return jsonify({"message": "Logged out successfully."})
+
+
+# CUSTOMER: SUBMIT A SUPPORT TICKET
+@app.route("/api/support/tickets", methods=["POST"])
+def create_support_ticket():
+    data = request.get_json(silent=True) or {}
+
+    try:
+        customer_id = int(data.get("customer_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Please log in as a customer before contacting support."}), 400
+
+    subject = str(data.get("subject") or "").strip()
+    message = str(data.get("message") or "").strip()
+
+    if not subject or not message:
+        return jsonify({"error": "Please enter a subject and message."}), 400
+    if len(subject) > 200 or len(message) > 5000:
+        return jsonify({"error": "Subject or message is too long."}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+
+        cursor.execute("SELECT id FROM customers WHERE id = %s", (customer_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Customer account not found."}), 404
+
+        cursor.execute("""
+            INSERT INTO support_tickets (customer_id, subject, message)
+            VALUES (%s, %s, %s)
+        """, (customer_id, subject, message))
+
+        ticket_id = cursor.lastrowid
+        connection.commit()
+
+        return jsonify({
+            "message": "Your support ticket has been submitted.",
+            "ticket_id": ticket_id
+        }), 201
+
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Creating support ticket failed")
+        return jsonify({"error": "Could not submit your support ticket."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+# SUPPORT STAFF: VIEW ALL TICKETS
+@app.route("/api/support/tickets", methods=["GET"])
+def get_support_tickets():
+    if not support_required():
+        return jsonify({"error": "Support staff login required."}), 401
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+
+        cursor.execute("""
+            SELECT t.id, t.customer_id, c.name AS customer_name,
+                   c.email AS customer_email, t.subject, t.message,
+                   t.reply, t.status, t.created_at, t.updated_at
+            FROM support_tickets t
+            LEFT JOIN customers c ON c.id = t.customer_id
+            ORDER BY t.created_at DESC
+        """)
+        rows = cursor.fetchall()
+
+        for row in rows:
+            convert_dates(row)
+
+        return jsonify({"tickets": rows})
+    except Exception:
+        app.logger.exception("Loading support tickets failed")
+        return jsonify({"error": "Could not load support tickets."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+# SUPPORT STAFF: UPDATE A TICKET
+@app.route("/api/support/tickets/<int:ticket_id>", methods=["PATCH"])
+def update_support_ticket(ticket_id):
+    if not support_required():
+        return jsonify({"error": "Support staff login required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    reply = str(data.get("reply") or "").strip()
+    status = str(data.get("status") or "").strip()
+
+    if status not in ("Open", "In Progress", "Resolved"):
+        return jsonify({"error": "Invalid ticket status."}), 400
+    if len(reply) > 5000:
+        return jsonify({"error": "Reply must be 5000 characters or fewer."}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_support_tables(cursor)
+
+        cursor.execute("""
+            UPDATE support_tickets
+            SET reply = %s, status = %s
+            WHERE id = %s
+        """, (reply, status, ticket_id))
+
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "SELECT id FROM support_tickets WHERE id = %s",
+                (ticket_id,)
+            )
+            if not cursor.fetchone():
+                return jsonify({"error": "Ticket not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Support ticket updated successfully."})
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Updating support ticket failed")
+        return jsonify({"error": "Could not update support ticket."}), 500
     finally:
         close_db(cursor, connection)
 

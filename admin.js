@@ -1464,3 +1464,123 @@ document.addEventListener("DOMContentLoaded", function () {
 
     refreshIcons();
 });
+
+/* SUPPORT STAFF MANAGEMENT PANEL */
+(() => {
+    const panel = document.getElementById("supportStaffPanel");
+    const launch = document.getElementById("supportStaffNav");
+    if (!panel || !launch) return;
+
+    const rows = document.getElementById("supportStaffRows");
+    const message = document.getElementById("supportStaffMessage");
+    const form = document.getElementById("supportStaffForm");
+
+    const escapeStaffHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    async function staffRequest(url, options = {}) {
+        const response = await fetch(url, {
+            ...options,
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || data.message || "Request failed.");
+        return data;
+    }
+
+    async function loadSupportStaff() {
+        rows.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+        try {
+            const data = await staffRequest("/api/admin/support-staff");
+            if (!data.staff || !data.staff.length) {
+                rows.innerHTML = '<tr><td colspan="5">No support staff accounts created yet.</td></tr>';
+                return;
+            }
+
+            rows.innerHTML = data.staff.map(staff => {
+                const active = Number(staff.is_active) === 1 || staff.is_active === true;
+                const date = staff.created_at
+                    ? new Date(staff.created_at).toLocaleDateString()
+                    : "—";
+                return `
+                    <tr>
+                        <td>${escapeStaffHTML(staff.full_name)}</td>
+                        <td>${escapeStaffHTML(staff.email)}</td>
+                        <td><span class="support-status ${active ? "active" : "inactive"}">
+                            ${active ? "Active" : "Inactive"}
+                        </span></td>
+                        <td>${escapeStaffHTML(date)}</td>
+                        <td>
+                            <button type="button" class="support-panel-btn secondary"
+                                data-support-toggle="${Number(staff.id)}"
+                                data-support-active="${active ? "1" : "0"}">
+                                ${active ? "Deactivate" : "Activate"}
+                            </button>
+                        </td>
+                    </tr>`;
+            }).join("");
+        } catch (error) {
+            rows.innerHTML = `<tr><td colspan="5">${escapeStaffHTML(error.message)}</td></tr>`;
+        }
+    }
+
+    launch.addEventListener("click", () => {
+        panel.hidden = false;
+        loadSupportStaff();
+        if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById("closeSupportStaff").addEventListener("click", () => {
+        panel.hidden = true;
+    });
+
+    document.getElementById("refreshSupportStaff").addEventListener("click", loadSupportStaff);
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        message.textContent = "Creating account...";
+        try {
+            const payload = {
+                name: document.getElementById("supportStaffName").value.trim(),
+                email: document.getElementById("supportStaffEmail").value.trim(),
+                password: document.getElementById("supportStaffPassword").value
+            };
+            const result = await staffRequest("/api/admin/support-staff", {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
+            message.textContent = result.message || "Support staff account created.";
+            message.style.color = "#23834C";
+            form.reset();
+            await loadSupportStaff();
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#B45335";
+        }
+    });
+
+    rows.addEventListener("click", async event => {
+        const button = event.target.closest("[data-support-toggle]");
+        if (!button) return;
+
+        const id = button.dataset.supportToggle;
+        const currentlyActive = button.dataset.supportActive === "1";
+        button.disabled = true;
+
+        try {
+            await staffRequest(`/api/admin/support-staff/${id}`, {
+                method: "PATCH",
+                body: JSON.stringify({is_active: !currentlyActive})
+            });
+            await loadSupportStaff();
+        } catch (error) {
+            alert(error.message);
+            button.disabled = false;
+        }
+    });
+})();
