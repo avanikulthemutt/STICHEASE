@@ -2286,28 +2286,6 @@ def get_admin_offers():
         cursor = connection.cursor(dictionary=True)
         ensure_offers_table(cursor)
 
-        # Insert demonstration offers only once. Coupon codes are unique.
-        cursor.execute("""
-            INSERT IGNORE INTO offers
-                (title, coupon_code, description, discount_type,
-                 discount_value, start_date, end_date, is_active)
-            VALUES
-                ('Festive Celebration', 'FESTIVE20',
-                 'Enjoy 20% off your festive outfit stitching.',
-                 'percentage', 20, CURDATE(), '2027-01-31', 1),
-                ('Welcome Offer', 'WELCOME15',
-                 'A special discount for first-time customers.',
-                 'percentage', 15, CURDATE(), '2027-01-31', 1),
-                ('Blouse Stitching Offer', 'BLOUSE200',
-                 'Save ₹200 on blouse stitching.',
-                 'fixed', 200, CURDATE(), '2027-01-31', 1),
-                ('Bridal Collection', 'BRIDAL10',
-                 'Get 10% off bridal outfit stitching.',
-                 'percentage', 10, CURDATE(), '2027-01-31', 1),
-                ('Free Delivery', 'FREESHIP',
-                 'Enjoy free delivery on your order.',
-                 'free_delivery', 0, CURDATE(), '2027-01-31', 1)
-        """)
 
         cursor.execute("""
             SELECT id, title, coupon_code, description, discount_type,
