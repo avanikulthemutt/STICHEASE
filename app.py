@@ -2724,6 +2724,34 @@ def login_support_staff():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
         ensure_support_tables(cursor)
+        # NISARGA_DEMO_TICKETS
+        cursor.execute("""
+            INSERT INTO support_tickets
+            (customer_id, subject, message, reply, status)
+            SELECT c.id, samples.subject, samples.message, samples.reply, samples.status
+            FROM (
+                SELECT 'Order delivery update' AS subject,
+                       'Customer would like an update on the expected delivery date.' AS message,
+                       'We are checking the order status and will update you shortly.' AS reply,
+                       'Open' AS status
+                UNION ALL
+                SELECT 'Measurement confirmation',
+                       'Customer wants to confirm the measurements submitted for stitching.',
+                       'Our team is reviewing the submitted measurements.',
+                       'In Progress'
+                UNION ALL
+                SELECT 'Fabric selection assistance',
+                       'Customer requested help choosing a suitable fabric.',
+                       'Fabric suggestions have been shared with the customer.',
+                       'Resolved'
+            ) AS samples
+            CROSS JOIN (SELECT id FROM customers ORDER BY id LIMIT 1) AS c
+            WHERE NOT EXISTS (
+                SELECT 1 FROM support_tickets t
+                WHERE t.customer_id = c.id AND t.subject = samples.subject
+            )
+        """)
+        connection.commit()
 
         cursor.execute("""
             SELECT id, full_name, email, password_hash
