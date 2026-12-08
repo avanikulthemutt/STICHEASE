@@ -208,6 +208,35 @@
             });
         }
 
+
+        let deliveryPanel = document.getElementById("deliveryUpdatePanel");
+        if (!deliveryPanel) {
+            deliveryPanel = document.createElement("section");
+            deliveryPanel.id = "deliveryUpdatePanel";
+            deliveryPanel.className = "timeline-section";
+            const heading = document.createElement("h3");
+            heading.textContent = "Delivery & Fabric Updates";
+            deliveryPanel.appendChild(heading);
+            const content = document.createElement("div");
+            content.id = "deliveryUpdateContent";
+            deliveryPanel.appendChild(content);
+            result.appendChild(deliveryPanel);
+        }
+        const deliveryContent = deliveryPanel.querySelector("#deliveryUpdateContent");
+        deliveryContent.replaceChildren();
+        const addUpdate = (label, value) => {
+            const row = document.createElement("p");
+            const strong = document.createElement("strong");
+            strong.textContent = label + ": ";
+            row.append(strong, document.createTextNode(value || "Not updated yet"));
+            deliveryContent.appendChild(row);
+        };
+        addUpdate("Delivery status", order.delivery_status || "Not Assigned");
+        if (order.delivery_person_name) addUpdate("Delivery person", order.delivery_person_name);
+        if (order.delivery_person_phone) addUpdate("Contact", order.delivery_person_phone);
+        addUpdate("Requested fabric", order.fabric || "As selected in your order");
+        addUpdate("Fabric procurement", order.fabric_purchased ? "Your requested fabric has been purchased." : "Your requested fabric is being arranged by the boutique.");
+
         result.hidden = false;
     }
 
@@ -239,19 +268,15 @@
 
         try {
             const response = await fetch(
-                `/api/order-tracking/${encodeURIComponent(customer.id)}/${encodeURIComponent(orderId)}`,
-                {
-                    credentials: "same-origin"
-                }
+                `/api/orders/${encodeURIComponent(customer.id)}`,
+                { credentials: "same-origin" }
             );
-
             const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Could not find this order.");
-            }
-
-            renderOrder(data.order);
+            if (!response.ok) throw new Error(data.error || "Could not load your orders.");
+            const orders = Array.isArray(data) ? data : (data.orders || data.data || []);
+            const order = orders.find(item => Number(item.id) === orderId);
+            if (!order) throw new Error("Order not found in your customer account.");
+            renderOrder(order);
 
             showMessage(
                 message,

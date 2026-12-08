@@ -754,8 +754,8 @@ FABRIC_EXTRA_PRICES = {
     "net": 150,
     "satin": 250,
     "velvet": 400,
-    "silk": 500,
-    "banarasi": 800
+    "silk": 300,
+    "banarasi": 500
 }
 
 
@@ -797,11 +797,11 @@ def calculate_custom_order_price(outfit_type, fabric, description, duration):
 
     design_extra = {
         "simple": 0,
-        "moderate": 700,
-        "heavy": 1500
+        "moderate": 400,
+        "heavy": 900
     }[complexity]
 
-    rush_extra = max(0, 7 - int(duration)) * 50
+    rush_extra = max(0, 7 - int(duration)) * 25
 
     return int(base_price + fabric_extra + design_extra + rush_extra)
 

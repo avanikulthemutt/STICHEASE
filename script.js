@@ -958,6 +958,12 @@ async function renderOrders() {
             const qrImage = document.createElement("img");
             qrImage.className = "order-payment-qr";
             qrImage.src = "/images/upi-qr-cropped.jpg";
+            qrImage.style.display = "block";
+            qrImage.style.maxWidth = "220px";
+            qrImage.style.width = "100%";
+            qrImage.style.height = "auto";
+            qrImage.style.margin = "16px auto";
+            qrImage.style.objectFit = "contain";
             qrImage.alt = "Stitchease boutique UPI payment QR code";
             qrImage.loading = "lazy";
 
@@ -1019,6 +1025,9 @@ async function renderOrders() {
                 const referenceLabel = document.createElement("label");
                 referenceLabel.className = "payment-reference-label";
                 referenceLabel.textContent = "UPI Transaction Reference / UTR";
+                if (String(order.payment_status || "").toLowerCase() === "paid") {
+                    referenceLabel.parentElement.parentElement.hidden = true;
+                }
 
                 const referenceInput = document.createElement("input");
                 referenceInput.className = "payment-reference-input";
