@@ -401,29 +401,46 @@ async function loadDashboard() {
 
 // ---------------- UPDATE STATISTICS ----------------
 
+function normalizeOrderStatus(value) {
+    return String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ");
+}
+
+function countStatus(orders, statuses) {
+    return orders.filter(order => {
+        const status = normalizeOrderStatus(
+            getValue(order, "status", "order_status", "orderStatus")
+        );
+        return statuses.includes(status);
+    }).length;
+}
+
 function updateStatistics(data = {}) {
-    const orders = dashboardData.orders;
-    const appointments = dashboardData.appointments;
-    const customers = dashboardData.customers;
+    const orders = dashboardData.orders || [];
+    const appointments = dashboardData.appointments || [];
+    const customers = dashboardData.customers || [];
 
     const pending = orders.filter(order => {
-        const status = String(getValue(order, "status")).toLowerCase();
+        const status = normalizeOrderStatus(order.status);
         return !["completed", "cancelled", "delivered"].includes(status);
     });
 
-    setText("totalCustomers", getValue(data, "total_customers") || customers.length);
-    setText("totalAppointments", getValue(data, "total_appointments") || appointments.length);
-    setText("totalOrders", getValue(data, "total_orders") || orders.length);
-    setText("pendingOrders", getValue(data, "pending_orders") || pending.length);
+    setText("totalCustomers", data.total_customers ?? customers.length);
+    setText("totalAppointments", data.total_appointments ?? appointments.length);
+    setText("totalOrders", data.total_orders ?? orders.length);
+    setText("pendingOrders", data.pending_orders ?? pending.length);
 
     setText("receivedCount", countStatus(orders, ["placed", "received", "confirmed"]));
-    setText("measuredCount", countStatus(orders, ["measured"]));
-    setText("stitchingCount", countStatus(orders, ["in progress", "stitching"]));
-    setText("trialCount", countStatus(orders, ["trial"]));
-    setText("readyCount", countStatus(orders, ["ready"]));
+    setText("measuredCount", countStatus(orders, ["measured", "measurement completed"]));
+    setText("stitchingCount", countStatus(orders, ["in progress", "stitching", "stitching in progress"]));
+    setText("trialCount", countStatus(orders, ["trial", "trial pending", "trial in progress"]));
+    setText("readyCount", countStatus(orders, ["ready", "ready for delivery"]));
 
     const delivered = orders.filter(order => {
-        const orderStatus = normalizeOrderStatus(getValue(order, "status"));
+        const orderStatus = normalizeOrderStatus(order.status);
         const deliveryStatus = normalizeOrderStatus(
             getValue(order, "delivery_status", "deliveryStatus")
         );
