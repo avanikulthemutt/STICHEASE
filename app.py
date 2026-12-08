@@ -2898,6 +2898,16 @@ def update_support_ticket(ticket_id):
 #                    START FLASK SERVER
 # ====================================================
 
+
+
+@app.route("/admin.js")
+def serve_admin_javascript():
+    from flask import send_from_directory
+    response = send_from_directory(app.root_path, "admin.js")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
