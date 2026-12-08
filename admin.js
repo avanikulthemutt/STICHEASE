@@ -1782,3 +1782,53 @@ const originalShowPageForFabrics = window.showPage;
     new MutationObserver(addFabricPurchaseControls).observe(document.documentElement, {childList:true, subtree:true});
     setTimeout(addFabricPurchaseControls, 1000);
 })();
+
+
+// fabric-purchase-control-v2
+(() => {
+    async function addFabricPurchaseButtons() {
+        document.querySelectorAll("table").forEach(table => {
+            const headers = [...table.querySelectorAll("thead th")];
+            const fi = headers.findIndex(h => h.textContent.trim().toLowerCase() === "fabric");
+            if (fi < 0 || !headers.some(h => h.textContent.toLowerCase().includes("delivery status"))) return;
+            if (!headers.some(h => h.textContent.trim().toLowerCase() === "fabric purchase")) {
+                const th = document.createElement("th");
+                th.textContent = "FABRIC PURCHASE";
+                headers[fi].after(th);
+            }
+            table.querySelectorAll("tbody tr").forEach(row => {
+                if (row.dataset.fabricPurchaseV2) return;
+                const cells = [...row.children];
+                const idMatch = (cells[0]?.textContent || "").match(/\d+/);
+                if (!idMatch || !cells[fi]) return;
+                const id = Number(idMatch[0]);
+                const td = document.createElement("td");
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = "Mark as Purchased";
+                btn.addEventListener("click", async () => {
+                    btn.disabled = true;
+                    btn.textContent = "Saving...";
+                    try {
+                        const r = await fetch(`/api/admin/orders/${id}/fabric-purchased`, {
+                            method: "PATCH", credentials: "same-origin"
+                        });
+                        const d = await r.json();
+                        if (!r.ok) throw new Error(d.error || "Could not save");
+                        btn.textContent = "Fabric Purchased ✓";
+                    } catch (e) {
+                        btn.disabled = false;
+                        btn.textContent = "Mark as Purchased";
+                        alert(e.message);
+                    }
+                });
+                td.appendChild(btn);
+                cells[fi].after(td);
+                row.dataset.fabricPurchaseV2 = "1";
+            });
+        });
+    }
+    document.addEventListener("DOMContentLoaded", addFabricPurchaseButtons);
+    new MutationObserver(addFabricPurchaseButtons).observe(document.documentElement, {childList:true,subtree:true});
+    setTimeout(addFabricPurchaseButtons, 1200);
+})();

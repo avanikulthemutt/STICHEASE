@@ -237,6 +237,20 @@
         addUpdate("Requested fabric", order.fabric || "As selected in your order");
         addUpdate("Fabric procurement", Number(order.fabric_purchased) === 1 || order.fabric_purchased === true ? `Your requested ${order.fabric || ""} fabric has been purchased for your order.` : "Your requested fabric is being arranged by the boutique.");
 
+
+        // fabric-purchase-customer-notice-v2
+        let fabricNotice = document.getElementById("fabricPurchaseNotice");
+        if (!fabricNotice) {
+            fabricNotice = document.createElement("p");
+            fabricNotice.id = "fabricPurchaseNotice";
+            fabricNotice.className = "helper-text";
+            result.appendChild(fabricNotice);
+        }
+        fabricNotice.textContent =
+            Number(order.fabric_purchased) === 1 || order.fabric_purchased === true
+            ? `Fabric Purchased: Your requested ${order.fabric || ""} fabric has been purchased for your order.`
+            : `Fabric Update: Your requested ${order.fabric || ""} fabric is being arranged by the boutique.`;
+
         result.hidden = false;
     }
 
