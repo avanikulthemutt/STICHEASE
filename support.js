@@ -229,7 +229,7 @@ document.addEventListener("click", event => {
     }
 });
 
-loadSession();
+showLogin();
 
 
 
