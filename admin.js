@@ -416,17 +416,32 @@ function updateStatistics(data = {}) {
     setText("totalOrders", getValue(data, "total_orders") || orders.length);
     setText("pendingOrders", getValue(data, "pending_orders") || pending.length);
 
-    setText("receivedCount", countStatus(orders, ["placed", "received"]));
+    setText("receivedCount", countStatus(orders, ["placed", "received", "confirmed"]));
     setText("measuredCount", countStatus(orders, ["measured"]));
     setText("stitchingCount", countStatus(orders, ["in progress", "stitching"]));
     setText("trialCount", countStatus(orders, ["trial"]));
     setText("readyCount", countStatus(orders, ["ready"]));
-    setText("deliveredCount", countStatus(orders, ["completed", "delivered"]));
+
+    const delivered = orders.filter(order => {
+        const orderStatus = normalizeOrderStatus(getValue(order, "status"));
+        const deliveryStatus = normalizeOrderStatus(
+            getValue(order, "delivery_status", "deliveryStatus")
+        );
+
+        return ["completed", "delivered"].includes(orderStatus) ||
+               deliveryStatus === "delivered";
+    }).length;
+
+    setText("deliveredCount", delivered);
+}
+
+function normalizeOrderStatus(value) {
+    return String(value || "").trim().toLowerCase();
 }
 
 function countStatus(orders, statuses) {
     return orders.filter(order =>
-        statuses.includes(String(getValue(order, "status")).toLowerCase())
+        statuses.includes(normalizeOrderStatus(getValue(order, "status")))
     ).length;
 }
 
