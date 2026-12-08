@@ -2797,7 +2797,35 @@ STITCHEASE - ADMIN REVIEWS DESIGN
 }
 
 
-</style>
+
+        .page-back-home-wrap {
+            display: flex;
+            justify-content: flex-start;
+            margin-top: 30px;
+            padding: 20px 0 10px;
+            border-top: 1px solid var(--line);
+        }
+
+        .page-back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 11px 18px;
+            border-radius: 8px;
+            background: #FFF4D9;
+            color: #343434;
+            border: 1px solid var(--beige-dark);
+            text-decoration: none;
+            font-weight: 600;
+            transition: .2s ease;
+        }
+
+        .page-back-home:hover {
+            background: #F5D978;
+            color: #343434;
+        }
+
+    </style>
 </head>
 
 <body>
@@ -2970,10 +2998,6 @@ STITCHEASE - ADMIN REVIEWS DESIGN
 
                     <button class="nav-link" onclick="showPage('offers')">
                         <i data-lucide="tag"></i> Offers
-                    </button>
-
-                    <button class="nav-link" onclick="showPage('settings')">
-                        <i data-lucide="settings"></i> Settings
                     </button>
                 </nav>
 
@@ -3180,7 +3204,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- ALL ORDERS -->
@@ -3228,7 +3258,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- APPOINTMENTS -->
@@ -3271,7 +3307,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- CUSTOMERS -->
@@ -3311,7 +3353,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- FABRICS AND STOCK -->
@@ -3424,7 +3472,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- CUSTOMER MEASUREMENTS -->
@@ -3478,7 +3532,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- TAILORS -->
@@ -3626,7 +3686,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             <p id="assignmentMessage" class="message" role="status"></p>
                         </form>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- PAYMENTS -->
@@ -3739,8 +3805,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                         </div>
 
                     </div>
-
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
 
@@ -3792,7 +3863,13 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             </table>
                         </div>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
                 <!-- OFFERS -->
 
                 <section id="offers" class="admin-page page-content" hidden>
@@ -3808,25 +3885,16 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                         <h2>Offer Management</h2>
                         <p>Boutique promotions and offers can be managed here in a future update.</p>
                     </div>
-                </section>
+                    <div class="page-back-home-wrap">
+                        <a href="/" class="page-back-home">
+                            <i data-lucide="home"></i>
+                            Back to Home
+                        </a>
+                    </div>
+</section>
 
 
                 <!-- SETTINGS -->
-
-                <section id="settings" class="admin-page page-content" hidden>
-                    <div class="page-heading">
-                        <div>
-                            <span class="eyebrow">WORKSPACE PREFERENCES</span>
-                            <h1>Settings</h1>
-                            <p>Manage your boutique workspace preferences.</p>
-                        </div>
-                    </div>
-                    <div class="section-placeholder">
-                        <div class="placeholder-icon"><i data-lucide="settings"></i></div>
-                        <h2>Admin Settings</h2>
-                        <p>Workspace settings can be added here as the boutique grows.</p>
-                    </div>
-                </section>
 
             </main>
         </div>
