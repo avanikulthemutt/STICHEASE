@@ -2565,6 +2565,26 @@ def ensure_support_tables(cursor):
     """)
 
 
+    cursor.execute("""
+        ALTER TABLE support_staff
+        ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1
+    """)
+    cursor.execute("""
+        INSERT IGNORE INTO support_staff (full_name, email, password_hash)
+        VALUES (%s, %s, %s)
+    """, ("Demo Support Staff", "support.demo@stitchease.com", "pbkdf2:sha256:1000000$w587Chg2znqp45av$1cf8206d99db9cb7408f581df4ba2fa525ab65ecadd0ae09aea5eb6e9c21a773"))
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS support_customer_verification (
+            customer_id INT PRIMARY KEY,
+            verification_status VARCHAR(30) NOT NULL DEFAULT 'Needs Review',
+            verification_note TEXT,
+            reviewed_by INT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP
+        )
+    """)
+
+
 # ADMIN: CREATE SUPPORT STAFF ACCOUNT
 @app.route("/api/admin/support-staff", methods=["POST"])
 def create_support_staff():
@@ -2890,6 +2910,105 @@ def update_support_ticket(ticket_id):
             connection.rollback()
         app.logger.exception("Updating support ticket failed")
         return jsonify({"error": "Could not update support ticket."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+
+# SUPPORT: CUSTOMER SEARCH AND ORDER HISTORY
+@app.route("/api/support/customers", methods=["GET"])
+def support_search_customers():
+    if not support_required():
+        return jsonify({"error": "Support staff login required."}), 401
+    q = str(request.args.get("q") or "").strip()
+    if len(q) < 1:
+        return jsonify({"customers": []})
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_support_tables(cursor)
+        pattern = "%" + q + "%"
+        cursor.execute("""
+            SELECT c.id, c.name, c.email,
+                   COALESCE(v.verification_status, 'Needs Review') AS verification_status,
+                   v.verification_note
+            FROM customers c
+            LEFT JOIN support_customer_verification v ON v.customer_id = c.id
+            WHERE CAST(c.id AS CHAR) LIKE %s
+               OR c.name LIKE %s OR c.email LIKE %s
+            ORDER BY c.id DESC LIMIT 50
+        """, (pattern, pattern, pattern))
+        return jsonify({"customers": cursor.fetchall()})
+    except Exception:
+        app.logger.exception("Support customer search failed")
+        return jsonify({"error": "Could not search customers."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/support/customers/<int:customer_id>/verification", methods=["PATCH"])
+def support_update_customer_verification(customer_id):
+    if not support_required():
+        return jsonify({"error": "Support staff login required."}), 401
+    data = request.get_json(silent=True) or {}
+    status = str(data.get("status") or "")
+    note = str(data.get("note") or "").strip()
+    if status not in ("Verified", "Needs Review", "Not Verified"):
+        return jsonify({"error": "Invalid verification decision."}), 400
+    if len(note) > 3000:
+        return jsonify({"error": "Verification note is too long."}), 400
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_support_tables(cursor)
+        cursor.execute("SELECT id FROM customers WHERE id = %s", (customer_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Customer not found."}), 404
+        cursor.execute("""
+            INSERT INTO support_customer_verification
+                (customer_id, verification_status, verification_note, reviewed_by)
+            VALUES (%s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                verification_status = VALUES(verification_status),
+                verification_note = VALUES(verification_note),
+                reviewed_by = VALUES(reviewed_by)
+        """, (customer_id, status, note, session.get("support_staff_id")))
+        connection.commit()
+        return jsonify({"message": "Customer verification saved."})
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Saving customer verification failed")
+        return jsonify({"error": "Could not save verification."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/support/customers/<int:customer_id>/orders", methods=["GET"])
+def support_customer_orders(customer_id):
+    if not support_required():
+        return jsonify({"error": "Support staff login required."}), 401
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute("SELECT id FROM customers WHERE id = %s", (customer_id,))
+        if not cursor.fetchone():
+            return jsonify({"error": "Customer not found."}), 404
+        cursor.execute("""
+            SELECT * FROM custom_orders
+            WHERE customer_id = %s
+            ORDER BY id DESC LIMIT 100
+        """, (customer_id,))
+        rows = cursor.fetchall()
+        for row in rows:
+            convert_dates(row)
+        return jsonify({"orders": rows})
+    except Exception:
+        app.logger.exception("Support order lookup failed")
+        return jsonify({"error": "Could not load customer orders."}), 500
     finally:
         close_db(cursor, connection)
 

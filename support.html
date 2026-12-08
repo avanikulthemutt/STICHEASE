@@ -69,6 +69,22 @@ th {color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7
 .detail-box small {display:block;color:var(--muted);margin-bottom:5px}
 @media(max-width:850px){.sidebar{width:190px}.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.layout{display:block}.sidebar{width:100%;min-height:auto}.sidebar-bottom{margin-top:15px}.main{padding:18px}.cards{gap:9px}.stat{padding:14px}.detail-grid{grid-template-columns:1fr}.topbar{align-items:flex-start}}
+
+/* Ivory, cream and gold support workspace */
+:root {
+ --cream:#FFF9EA; --white:#FFFEFA; --gold:#DDAF32;
+ --gold-light:#FFF0BD; --ink:#29271F; --muted:#777064;
+ --line:#E9DFC9;
+}
+body {background:#FFF9EA}
+.sidebar {background:#FFF3D6}
+.logo span,.brand span {color:#D5A52B}
+.nav button.active,.nav button:hover {background:#FBE6A5;color:#29271F}
+.btn-primary {background:#D7A82D;color:#29271F}
+.btn-primary:hover {background:#C39723}
+.action:hover {background:#FFF0BD}
+.stat,.panel,.login-card {background:#FFFEFA}
+
 </style>
 </head>
 <body>
@@ -98,6 +114,7 @@ th {color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7
         <div class="logo">Stitch<span>ease</span></div>
         <div class="role">SUPPORT WORKSPACE</div>
         <nav class="nav">
+            <button data-view="customers"><i data-lucide="users"></i> Customer Verification</button>
             <button class="active" data-view="overview"><i data-lucide="layout-dashboard"></i> Overview</button>
             <button data-view="tickets"><i data-lucide="ticket"></i> Support Tickets</button>
         </nav>
@@ -163,10 +180,55 @@ th {color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7
                 <p id="ticketMessage" class="message"></p>
             </div>
         </section>
+
+        <section id="customerVerificationView" hidden>
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Customer Verification</h2>
+                    <button class="action" id="customerRefresh">Refresh</button>
+                </div>
+                <p class="welcome">Search customer records and review their order history before making a verification decision.</p>
+                <div class="filters" style="margin-top:18px">
+                    <input id="customerSearch" type="search" placeholder="Search by customer name, email or ID">
+                    <button class="btn btn-primary" id="customerSearchBtn">Search</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Customer</th><th>Email</th><th>Customer ID</th><th>Verification</th><th>Action</th></tr></thead>
+                        <tbody id="customerRows"><tr><td colspan="5">Search for a customer.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel" id="customerDetail" hidden>
+                <div class="panel-head"><h2>Customer Profile</h2></div>
+                <div id="customerInfo"></div>
+                <div class="panel-head" style="margin-top:22px"><h2>Order History</h2></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Order ID</th><th>Status</th><th>Details</th></tr></thead>
+                        <tbody id="customerOrders"></tbody>
+                    </table>
+                </div>
+                <div class="field" style="margin-top:20px">
+                    <label for="verificationDecision">Verification decision</label>
+                    <select id="verificationDecision">
+                        <option value="Needs Review">Needs Review</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Not Verified">Not Verified</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="verificationNote">Verification notes</label>
+                    <textarea id="verificationNote" rows="3" placeholder="Record the reason for your decision"></textarea>
+                </div>
+                <button class="btn btn-primary" id="saveVerification">Save Verification</button>
+                <p id="verificationMessage" class="message"></p>
+            </div>
+        </section>
     </main>
 </section>
 
-<script src="/support.js?v=1"></script>
+<script src="/support.js?v=customer-verification-20261208"></script>
 <script>if(window.lucide) lucide.createIcons();</script>
 </body>
 </html>

@@ -217,8 +217,9 @@ document.addEventListener("click", event => {
         const view = navButton.dataset.view;
         document.getElementById("overviewView").hidden = view !== "overview";
         document.getElementById("ticketsView").hidden = view !== "tickets";
+        document.getElementById("customerVerificationView").hidden = view !== "customers";
         document.getElementById("pageTitle").textContent =
-            view === "overview" ? "Support Overview" : "Support Tickets";
+            view === "overview" ? "Support Overview" : view === "customers" ? "Customer Verification" : "Support Tickets";
 
         document.querySelectorAll(".nav button").forEach(button => {
             button.classList.toggle("active", button.dataset.view === view);
@@ -229,3 +230,98 @@ document.addEventListener("click", event => {
 });
 
 loadSession();
+
+
+
+// CUSTOMER VERIFICATION WORKSPACE
+let supportCustomers = [];
+let selectedSupportCustomer = null;
+
+async function searchSupportCustomers() {
+    const q = document.getElementById("customerSearch").value.trim();
+    if (!q) {
+        document.getElementById("customerRows").innerHTML =
+            '<tr><td colspan="5">Enter a name, email or customer ID.</td></tr>';
+        return;
+    }
+    const tbody = document.getElementById("customerRows");
+    tbody.innerHTML = '<tr><td colspan="5">Searching...</td></tr>';
+    try {
+        const result = await supportAPI("/api/support/customers?q=" + encodeURIComponent(q));
+        supportCustomers = result.customers || [];
+        tbody.innerHTML = supportCustomers.length ? supportCustomers.map(c => `
+            <tr>
+                <td>${escapeHTML(c.name)}</td>
+                <td>${escapeHTML(c.email)}</td>
+                <td>#${escapeHTML(c.id)}</td>
+                <td><span class="status">${escapeHTML(c.verification_status)}</span></td>
+                <td><button class="action" data-customer-id="${Number(c.id)}">Review</button></td>
+            </tr>`).join("") :
+            '<tr><td colspan="5">No customers found.</td></tr>';
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="5">${escapeHTML(error.message)}</td></tr>`;
+    }
+}
+
+async function openSupportCustomer(id) {
+    const c = supportCustomers.find(item => Number(item.id) === Number(id));
+    if (!c) return;
+    selectedSupportCustomer = c;
+    document.getElementById("customerDetail").hidden = false;
+    document.getElementById("customerInfo").innerHTML = `
+        <div class="detail-grid">
+            <div class="detail-box"><small>Customer ID</small>#${escapeHTML(c.id)}</div>
+            <div class="detail-box"><small>Name</small>${escapeHTML(c.name)}</div>
+            <div class="detail-box"><small>Email</small>${escapeHTML(c.email)}</div>
+            <div class="detail-box"><small>Current verification</small>${escapeHTML(c.verification_status)}</div>
+        </div>`;
+    document.getElementById("verificationDecision").value = c.verification_status || "Needs Review";
+    document.getElementById("verificationNote").value = c.verification_note || "";
+    const rows = document.getElementById("customerOrders");
+    rows.innerHTML = '<tr><td colspan="3">Loading orders...</td></tr>';
+    try {
+        const result = await supportAPI(`/api/support/customers/${id}/orders`);
+        rows.innerHTML = result.orders.length ? result.orders.map(order => `
+            <tr>
+                <td>#${escapeHTML(order.id)}</td>
+                <td>${escapeHTML(order.status || "Unknown")}</td>
+                <td>${escapeHTML(order.garment_type || order.product_name || order.order_type || "Custom order")}</td>
+            </tr>`).join("") :
+            '<tr><td colspan="3">No orders found.</td></tr>';
+    } catch (error) {
+        rows.innerHTML = `<tr><td colspan="3">${escapeHTML(error.message)}</td></tr>`;
+    }
+    document.getElementById("customerDetail").scrollIntoView({behavior:"smooth"});
+}
+
+async function saveCustomerVerification() {
+    if (!selectedSupportCustomer) return;
+    try {
+        const id = selectedSupportCustomer.id;
+        const result = await supportAPI(`/api/support/customers/${id}/verification`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                status: document.getElementById("verificationDecision").value,
+                note: document.getElementById("verificationNote").value.trim()
+            })
+        });
+        showMessage("verificationMessage", result.message || "Saved.", true);
+        await searchSupportCustomers();
+        const updated = supportCustomers.find(c => Number(c.id) === Number(id));
+        if (updated) selectedSupportCustomer = updated;
+    } catch (error) {
+        showMessage("verificationMessage", error.message);
+    }
+}
+
+document.getElementById("customerSearchBtn").addEventListener("click", searchSupportCustomers);
+document.getElementById("customerRefresh").addEventListener("click", searchSupportCustomers);
+document.getElementById("customerSearch").addEventListener("keydown", e => {
+    if (e.key === "Enter") searchSupportCustomers();
+});
+document.getElementById("saveVerification").addEventListener("click", saveCustomerVerification);
+
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-customer-id]");
+    if (button) openSupportCustomer(button.dataset.customerId);
+});
