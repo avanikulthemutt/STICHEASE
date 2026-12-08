@@ -1251,8 +1251,8 @@ function renderOffers() {
                     <button class="offer-action-btn"
                         onclick="editOffer(${Number(offer.id)})">Edit</button>
                     <button class="offer-action-btn delete"
-                        data-delete-offer="${Number(offer.id)}"
-                        type="button">Delete</button>
+                        type="button"
+                        onclick="window.deleteOffer(${Number(offer.id)})">Delete</button>
                 </td>
             </tr>
         `;
@@ -1349,6 +1349,28 @@ document.addEventListener("click", function (event) {
     event.preventDefault();
     deleteOffer(button.dataset.deleteOffer);
 });
+
+window.deleteOffer = async function(offerId) {
+    const offer = offerRecords.find(item => Number(item.id) === Number(offerId));
+    if (!offer) {
+        alert("Offer not found. Please refresh the page.");
+        return;
+    }
+
+    if (!confirm(`Delete the offer "${offer.title}" (${offer.coupon_code})?`)) return;
+
+    try {
+        const result = await apiRequest(
+            `/api/admin/offers/${encodeURIComponent(offerId)}`,
+            { method: "DELETE" }
+        );
+        showMessage("offerMessage", result.message || "Offer deleted.", true);
+        await loadOffers();
+    } catch (error) {
+        showMessage("offerMessage", error.message);
+        alert("Delete failed: " + error.message);
+    }
+};
 
 async function deleteOffer(offerId) {
     const offer = offerRecords.find(item => Number(item.id) === Number(offerId));
