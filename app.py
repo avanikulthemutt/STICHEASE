@@ -19,6 +19,18 @@ app = Flask(__name__)
 #                  WEBSITE PAGE ROUTES
 # ====================================================
 
+
+def ensure_fabric_purchase_column():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SHOW COLUMNS FROM custom_orders LIKE 'fabric_purchased'")
+    if not cur.fetchone():
+        cur.execute("ALTER TABLE custom_orders ADD COLUMN fabric_purchased TINYINT(1) NOT NULL DEFAULT 0")
+        conn.commit()
+    cur.close()
+    conn.close()
+
+
 @app.route("/")
 def customer_home():
     return send_from_directory(app.root_path, "index.html")
@@ -894,6 +906,7 @@ def create_custom_order():
 
 @app.route("/api/orders/<int:customer_id>", methods=["GET"])
 def get_customer_custom_orders(customer_id):
+    ensure_fabric_purchase_column()
     connection = None
     cursor = None
 
@@ -922,7 +935,7 @@ def get_customer_custom_orders(customer_id):
                 occasion, description, duration_days, payment_mode,
                 estimated_price, status, payment_status,
                 payment_reference, delivery_person_name,
-                delivery_person_phone, delivery_status, created_at
+                delivery_person_phone, delivery_status, fabric_purchased, created_at
             FROM custom_orders
             WHERE customer_id = %s
             ORDER BY created_at DESC
@@ -1515,6 +1528,28 @@ def update_admin_order(order_id):
 
     finally:
         close_db(cursor, connection)
+
+
+
+@app.route("/api/admin/orders/<int:order_id>/fabric-purchased", methods=["PATCH"])
+def mark_order_fabric_purchased(order_id):
+    auth = admin_required()
+    if auth:
+        return auth
+    try:
+        ensure_fabric_purchase_column()
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("UPDATE custom_orders SET fabric_purchased = 1 WHERE id = %s", (order_id,))
+        if cur.rowcount == 0:
+            conn.rollback()
+            return jsonify({"error": "Order not found"}), 404
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({"success": True, "fabric_purchased": True, "message": "Fabric marked as purchased"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/api/admin/orders/<int:order_id>/delivery", methods=["PATCH"])

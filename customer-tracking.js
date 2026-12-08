@@ -235,7 +235,7 @@
         if (order.delivery_person_name) addUpdate("Delivery person", order.delivery_person_name);
         if (order.delivery_person_phone) addUpdate("Contact", order.delivery_person_phone);
         addUpdate("Requested fabric", order.fabric || "As selected in your order");
-        addUpdate("Fabric procurement", order.fabric_purchased ? "Your requested fabric has been purchased." : "Your requested fabric is being arranged by the boutique.");
+        addUpdate("Fabric procurement", Number(order.fabric_purchased) === 1 || order.fabric_purchased === true ? `Your requested ${order.fabric || ""} fabric has been purchased for your order.` : "Your requested fabric is being arranged by the boutique.");
 
         result.hidden = false;
     }
