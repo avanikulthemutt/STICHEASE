@@ -1178,6 +1178,191 @@ async function handleTailorAssignment(event) {
 }
 
 
+
+// ====================================================
+//                 OFFERS MANAGEMENT
+// ====================================================
+
+let offerRecords = [];
+
+function offerDiscountLabel(offer) {
+    if (offer.discount_type === "free_delivery") return "Free Delivery";
+    if (offer.discount_type === "percentage") {
+        return `${Number(offer.discount_value)}% off`;
+    }
+    return `${formatRupees(offer.discount_value)} off`;
+}
+
+function offerCurrentStatus(offer) {
+    if (!Number(offer.is_active)) return "Inactive";
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const start = new Date(`${offer.start_date}T00:00:00`);
+    const end = new Date(`${offer.end_date}T00:00:00`);
+
+    if (today < start) return "Scheduled";
+    if (today > end) return "Expired";
+    return "Active";
+}
+
+async function loadOffers() {
+    const table = document.getElementById("offersTable");
+    if (!table) return;
+
+    table.innerHTML = '<tr><td colspan="6">Loading offers...</td></tr>';
+
+    try {
+        const data = await apiRequest("/api/admin/offers");
+        offerRecords = data.offers || [];
+        renderOffers();
+    } catch (error) {
+        table.innerHTML =
+            `<tr><td colspan="6">${escapeHTML(error.message)}</td></tr>`;
+    }
+}
+
+function renderOffers() {
+    const table = document.getElementById("offersTable");
+    if (!table) return;
+
+    if (!offerRecords.length) {
+        table.innerHTML =
+            '<tr><td colspan="6">No offers found. Create your first offer above.</td></tr>';
+        return;
+    }
+
+    table.innerHTML = offerRecords.map(offer => {
+        const status = offerCurrentStatus(offer);
+        const statusClass = status === "Active" ? "" : "inactive";
+
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHTML(offer.title)}</strong><br>
+                    <small>${escapeHTML(offer.description || "")}</small>
+                </td>
+                <td><strong>${escapeHTML(offer.coupon_code)}</strong></td>
+                <td>${escapeHTML(offerDiscountLabel(offer))}</td>
+                <td>${escapeHTML(offer.start_date)}<br>to ${escapeHTML(offer.end_date)}</td>
+                <td><span class="offer-status ${statusClass}">${status}</span></td>
+                <td>
+                    <button class="offer-action-btn"
+                        onclick="editOffer(${Number(offer.id)})">Edit</button>
+                    <button class="offer-action-btn delete"
+                        onclick="deleteOffer(${Number(offer.id)})">Delete</button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    refreshIcons();
+}
+
+async function handleOfferSubmit(event) {
+    event.preventDefault();
+
+    const id = document.getElementById("offerId").value;
+    const discountType = document.getElementById("offerType").value;
+
+    const payload = {
+        title: document.getElementById("offerTitle").value.trim(),
+        coupon_code: document.getElementById("offerCode").value.trim().toUpperCase(),
+        description: document.getElementById("offerDescription").value.trim(),
+        discount_type: discountType,
+        discount_value: discountType === "free_delivery"
+            ? 0 : Number(document.getElementById("offerValue").value),
+        start_date: document.getElementById("offerStart").value,
+        end_date: document.getElementById("offerEnd").value,
+        is_active: document.getElementById("offerActive").checked
+    };
+
+    const message = document.getElementById("offerMessage");
+    message.textContent = "Saving...";
+    message.style.color = "#777";
+
+    try {
+        const result = await apiRequest(
+            id ? `/api/admin/offers/${encodeURIComponent(id)}` : "/api/admin/offers",
+            {
+                method: id ? "PATCH" : "POST",
+                body: JSON.stringify(payload)
+            }
+        );
+
+        message.textContent = result.message || "Offer saved.";
+        message.style.color = "#267347";
+
+        resetOfferForm();
+        await loadOffers();
+    } catch (error) {
+        message.textContent = error.message;
+        message.style.color = "#C13D3D";
+    }
+}
+
+function editOffer(offerId) {
+    const offer = offerRecords.find(item => Number(item.id) === Number(offerId));
+    if (!offer) return;
+
+    document.getElementById("offerId").value = offer.id;
+    document.getElementById("offerTitle").value = offer.title || "";
+    document.getElementById("offerCode").value = offer.coupon_code || "";
+    document.getElementById("offerDescription").value = offer.description || "";
+    document.getElementById("offerType").value = offer.discount_type;
+    document.getElementById("offerValue").value = offer.discount_value;
+    document.getElementById("offerStart").value = String(offer.start_date).slice(0, 10);
+    document.getElementById("offerEnd").value = String(offer.end_date).slice(0, 10);
+    document.getElementById("offerActive").checked = Boolean(Number(offer.is_active));
+
+    document.getElementById("offerFormTitle").textContent = "Edit Offer";
+    document.getElementById("offerSubmitButton").textContent = "Update Offer";
+    document.getElementById("offerFormCard").scrollIntoView({ behavior: "smooth" });
+    showMessage("offerMessage", "");
+}
+
+function resetOfferForm() {
+    const form = document.getElementById("offerForm");
+    if (!form) return;
+
+    form.reset();
+    document.getElementById("offerId").value = "";
+    document.getElementById("offerActive").checked = true;
+    document.getElementById("offerFormTitle").textContent = "Create New Offer";
+    document.getElementById("offerSubmitButton").textContent = "Save Offer";
+    showMessage("offerMessage", "");
+
+    const today = new Date();
+    const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+        .toISOString().slice(0, 10);
+
+    document.getElementById("offerStart").value = localToday;
+    document.getElementById("offerEnd").value = localToday;
+}
+
+async function deleteOffer(offerId) {
+    const offer = offerRecords.find(item => Number(item.id) === Number(offerId));
+    if (!offer) return;
+
+    if (!confirm(`Delete the offer "${offer.title}" (${offer.coupon_code})?`)) {
+        return;
+    }
+
+    try {
+        const result = await apiRequest(
+            `/api/admin/offers/${encodeURIComponent(offerId)}`,
+            { method: "DELETE" }
+        );
+
+        showMessage("offerMessage", result.message || "Offer deleted.", true);
+        await loadOffers();
+    } catch (error) {
+        showMessage("offerMessage", error.message);
+    }
+}
+
+
 // ---------------- LOGOUT ----------------
 
 async function logout() {

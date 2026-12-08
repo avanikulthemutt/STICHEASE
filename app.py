@@ -2209,6 +2209,239 @@ def ensure_reviews_table(cursor):
     """)
 
 
+
+# ====================================================
+#                 OFFERS MANAGEMENT API
+# ====================================================
+
+def ensure_offers_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS offers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(150) NOT NULL,
+            coupon_code VARCHAR(40) NOT NULL UNIQUE,
+            description VARCHAR(500) DEFAULT '',
+            discount_type VARCHAR(20) NOT NULL,
+            discount_value DECIMAL(10,2) NOT NULL DEFAULT 0,
+            start_date DATE NOT NULL,
+            end_date DATE NOT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
+def validate_offer_data(data):
+    title = str(data.get("title") or "").strip()
+    code = str(data.get("coupon_code") or "").strip().upper()
+    description = str(data.get("description") or "").strip()
+    discount_type = str(data.get("discount_type") or "").strip()
+    allowed_types = ("percentage", "fixed", "free_delivery")
+
+    if not title or not code:
+        raise ValueError("Offer title and coupon code are required.")
+
+    if len(title) > 150 or len(code) > 40 or len(description) > 500:
+        raise ValueError("One or more fields exceed the allowed length.")
+
+    if not code.replace("_", "").replace("-", "").isalnum():
+        raise ValueError("Coupon code can contain only letters, numbers, _ and -.")
+
+    if discount_type not in allowed_types:
+        raise ValueError("Choose a valid discount type.")
+
+    try:
+        value = float(data.get("discount_value", 0))
+        start = date.fromisoformat(str(data.get("start_date") or ""))
+        end = date.fromisoformat(str(data.get("end_date") or ""))
+    except (TypeError, ValueError):
+        raise ValueError("Enter a valid discount value and both dates.")
+
+    if value < 0 or (discount_type == "percentage" and not 0 < value <= 100):
+        raise ValueError("Percentage must be above 0 and at most 100.")
+
+    if discount_type == "fixed" and value <= 0:
+        raise ValueError("Fixed discount must be greater than zero.")
+
+    if discount_type == "free_delivery":
+        value = 0
+
+    if end < start:
+        raise ValueError("Expiry date cannot be before the start date.")
+
+    return (
+        title, code, description, discount_type, value,
+        start, end, 1 if data.get("is_active", True) else 0
+    )
+
+
+@app.route("/api/admin/offers", methods=["GET"])
+def get_admin_offers():
+    if not admin_required():
+        return jsonify({"error": "Please log in as an administrator."}), 401
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        ensure_offers_table(cursor)
+
+        # Insert demonstration offers only once. Coupon codes are unique.
+        cursor.execute("""
+            INSERT IGNORE INTO offers
+                (title, coupon_code, description, discount_type,
+                 discount_value, start_date, end_date, is_active)
+            VALUES
+                ('Festive Celebration', 'FESTIVE20',
+                 'Enjoy 20% off your festive outfit stitching.',
+                 'percentage', 20, CURDATE(), '2027-01-31', 1),
+                ('Welcome Offer', 'WELCOME15',
+                 'A special discount for first-time customers.',
+                 'percentage', 15, CURDATE(), '2027-01-31', 1),
+                ('Blouse Stitching Offer', 'BLOUSE200',
+                 'Save ₹200 on blouse stitching.',
+                 'fixed', 200, CURDATE(), '2027-01-31', 1),
+                ('Bridal Collection', 'BRIDAL10',
+                 'Get 10% off bridal outfit stitching.',
+                 'percentage', 10, CURDATE(), '2027-01-31', 1),
+                ('Free Delivery', 'FREESHIP',
+                 'Enjoy free delivery on your order.',
+                 'free_delivery', 0, CURDATE(), '2027-01-31', 1)
+        """)
+
+        cursor.execute("""
+            SELECT id, title, coupon_code, description, discount_type,
+                   discount_value, start_date, end_date, is_active, created_at
+            FROM offers
+            ORDER BY created_at DESC, id DESC
+        """)
+
+        offers = [convert_dates(row) for row in cursor.fetchall()]
+        connection.commit()
+        return jsonify({"offers": offers})
+
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Loading offers failed")
+        return jsonify({"error": "Could not load offers."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/admin/offers", methods=["POST"])
+def add_admin_offer():
+    if not admin_required():
+        return jsonify({"error": "Please log in as an administrator."}), 401
+
+    try:
+        values = validate_offer_data(request.get_json(silent=True) or {})
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_offers_table(cursor)
+
+        cursor.execute("""
+            INSERT INTO offers
+                (title, coupon_code, description, discount_type,
+                 discount_value, start_date, end_date, is_active)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """, values)
+
+        offer_id = cursor.lastrowid
+        connection.commit()
+        return jsonify({"message": "Offer added successfully.", "id": offer_id}), 201
+
+    except mysql.connector.IntegrityError:
+        if connection:
+            connection.rollback()
+        return jsonify({"error": "That coupon code already exists."}), 409
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Adding offer failed")
+        return jsonify({"error": "Could not add offer."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/admin/offers/<int:offer_id>", methods=["PATCH"])
+def update_admin_offer(offer_id):
+    if not admin_required():
+        return jsonify({"error": "Please log in as an administrator."}), 401
+
+    try:
+        values = validate_offer_data(request.get_json(silent=True) or {})
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_offers_table(cursor)
+
+        cursor.execute("""
+            UPDATE offers
+            SET title=%s, coupon_code=%s, description=%s,
+                discount_type=%s, discount_value=%s,
+                start_date=%s, end_date=%s, is_active=%s
+            WHERE id=%s
+        """, (*values, offer_id))
+
+        if cursor.rowcount == 0:
+            cursor.execute("SELECT id FROM offers WHERE id=%s", (offer_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "Offer not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Offer updated successfully."})
+
+    except mysql.connector.IntegrityError:
+        if connection:
+            connection.rollback()
+        return jsonify({"error": "That coupon code already exists."}), 409
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Updating offer failed")
+        return jsonify({"error": "Could not update offer."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+@app.route("/api/admin/offers/<int:offer_id>", methods=["DELETE"])
+def delete_admin_offer(offer_id):
+    if not admin_required():
+        return jsonify({"error": "Please log in as an administrator."}), 401
+
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        ensure_offers_table(cursor)
+
+        cursor.execute("DELETE FROM offers WHERE id=%s", (offer_id,))
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Offer not found."}), 404
+
+        connection.commit()
+        return jsonify({"message": "Offer deleted successfully."})
+
+    except Exception:
+        if connection:
+            connection.rollback()
+        app.logger.exception("Deleting offer failed")
+        return jsonify({"error": "Could not delete offer."}), 500
+    finally:
+        close_db(cursor, connection)
+
+
+
 @app.route("/api/reviews", methods=["POST"])
 def submit_customer_review():
     data = request.get_json(silent=True) or {}

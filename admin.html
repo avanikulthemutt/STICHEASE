@@ -2825,6 +2825,69 @@ STITCHEASE - ADMIN REVIEWS DESIGN
             color: #343434;
         }
 
+    
+        /* OFFERS MANAGEMENT */
+        .offers-toolbar {
+            display:flex; justify-content:space-between; align-items:center;
+            gap:16px; flex-wrap:wrap; margin:18px 0;
+        }
+        .offers-toolbar h2, .offer-form-card h2 {
+            margin:0 0 6px; color:#343434;
+        }
+        .offers-toolbar p { margin:0; color:#777; font-size:13px; }
+        .offer-form-card, .offer-table-card {
+            background:#FFFEFA; border:1px solid #EEE5D2;
+            border-radius:14px; padding:22px; margin:18px 0;
+            box-shadow:0 3px 12px rgba(45,39,20,.035);
+        }
+        .offer-form-grid {
+            display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:16px; margin-top:18px;
+        }
+        .offer-form-grid label {
+            display:flex; flex-direction:column; gap:7px;
+            color:#555; font-size:13px; font-weight:600;
+        }
+        .offer-form-grid input, .offer-form-grid select {
+            width:100%; min-height:42px; padding:10px 12px;
+            border:1px solid #E5DDCD; border-radius:8px;
+            background:#fff; color:#343434; box-sizing:border-box;
+        }
+        .offer-description { grid-column:1/-1; }
+        .offer-active-toggle {
+            display:flex; align-items:center; gap:9px;
+            margin-top:16px; color:#555; font-size:13px;
+        }
+        .offer-primary-btn, .offer-secondary-btn, .offer-action-btn {
+            border:0; border-radius:8px; padding:10px 16px;
+            cursor:pointer; font-weight:600;
+        }
+        .offer-primary-btn { background:#FFC928; color:#252525; }
+        .offer-secondary-btn { background:#FFF4D9; color:#444; }
+        .offer-action-btn { background:#FFF0BD; color:#343434; margin:2px; }
+        .offer-action-btn.delete { background:#FCE8E5; color:#A83225; }
+        .offer-form-actions { display:flex; gap:10px; margin-top:16px; }
+        .offer-message { min-height:18px; font-size:13px; }
+        .offer-table-wrap { width:100%; overflow-x:auto; }
+        .offer-table { width:100%; border-collapse:collapse; min-width:760px; }
+        .offer-table th, .offer-table td {
+            padding:13px 11px; text-align:left;
+            border-bottom:1px solid #F0E8D8; font-size:13px;
+        }
+        .offer-table th { background:#FFF4D9; color:#555; }
+        .offer-status {
+            display:inline-block; padding:5px 9px; border-radius:20px;
+            background:#E5F4E9; color:#267347; font-size:11px; font-weight:700;
+        }
+        .offer-status.inactive, .offer-status.expired {
+            background:#FCE8E5; color:#A83225;
+        }
+        @media(max-width:650px) {
+            .offer-form-grid { grid-template-columns:1fr; }
+            .offer-description { grid-column:auto; }
+            .offer-form-card, .offer-table-card { padding:15px; }
+        }
+
     </style>
 </head>
 
@@ -2996,7 +3059,7 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                         <i data-lucide="star"></i> Reviews
                     </button>
 
-                    <button class="nav-link" onclick="showPage('offers')">
+                    <button class="nav-link" onclick="showPage('offers'); loadOffers()">
                         <i data-lucide="tag"></i> Offers
                     </button>
                 </nav>
@@ -3876,11 +3939,106 @@ STITCHEASE - ADMIN REVIEWS DESIGN
                             <p>Manage boutique promotions and offers.</p>
                         </div>
                     </div>
-                    <div class="section-placeholder">
-                        <div class="placeholder-icon"><i data-lucide="tag"></i></div>
-                        <h2>Offer Management</h2>
-                        <p>Boutique promotions and offers can be managed here in a future update.</p>
+                    
+                    <div class="offers-toolbar">
+                        <div>
+                            <h2>Manage Promotions</h2>
+                            <p>Create coupon codes and track your boutique offers.</p>
+                        </div>
+                        <button type="button" class="offer-primary-btn"
+                                onclick="resetOfferForm(); document.getElementById('offerFormCard').scrollIntoView({behavior:'smooth'});">
+                            + Create Offer
+                        </button>
                     </div>
+
+                    <div class="offer-form-card" id="offerFormCard">
+                        <h2 id="offerFormTitle">Create New Offer</h2>
+                        <form id="offerForm" onsubmit="handleOfferSubmit(event)">
+                            <input type="hidden" id="offerId">
+
+                            <div class="offer-form-grid">
+                                <label>Offer Title
+                                    <input id="offerTitle" maxlength="150" required
+                                           placeholder="e.g. Festive Celebration">
+                                </label>
+
+                                <label>Coupon Code
+                                    <input id="offerCode" maxlength="40" required
+                                           placeholder="e.g. FESTIVE20">
+                                </label>
+
+                                <label>Discount Type
+                                    <select id="offerType" required>
+                                        <option value="percentage">Percentage (%)</option>
+                                        <option value="fixed">Fixed Amount (₹)</option>
+                                        <option value="free_delivery">Free Delivery</option>
+                                    </select>
+                                </label>
+
+                                <label>Discount Value
+                                    <input id="offerValue" type="number" min="0"
+                                           step="0.01" value="10" required>
+                                </label>
+
+                                <label>Start Date
+                                    <input id="offerStart" type="date" required>
+                                </label>
+
+                                <label>Expiry Date
+                                    <input id="offerEnd" type="date" required>
+                                </label>
+
+                                <label class="offer-description">Description
+                                    <input id="offerDescription" maxlength="500"
+                                           placeholder="Short offer description">
+                                </label>
+                            </div>
+
+                            <label class="offer-active-toggle">
+                                <input id="offerActive" type="checkbox" checked>
+                                Offer enabled
+                            </label>
+
+                            <p id="offerMessage" class="offer-message"></p>
+
+                            <div class="offer-form-actions">
+                                <button class="offer-primary-btn" type="submit"
+                                        id="offerSubmitButton">Save Offer</button>
+                                <button class="offer-secondary-btn" type="button"
+                                        onclick="resetOfferForm()">Clear</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="offer-table-card">
+                        <div class="offers-toolbar">
+                            <div>
+                                <h2>Your Offers</h2>
+                                <p>All saved promotions and their current status.</p>
+                            </div>
+                            <button type="button" class="offer-secondary-btn"
+                                    onclick="loadOffers()">Refresh</button>
+                        </div>
+
+                        <div class="offer-table-wrap">
+                            <table class="offer-table">
+                                <thead>
+                                    <tr>
+                                        <th>Offer</th>
+                                        <th>Coupon</th>
+                                        <th>Discount</th>
+                                        <th>Validity</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="offersTable">
+                                    <tr><td colspan="6">Loading offers...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="page-back-home-wrap">
                         <a href="/" class="page-back-home">
                             <i data-lucide="home"></i>
