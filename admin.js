@@ -1264,7 +1264,8 @@ function renderOffers() {
 async function handleOfferSubmit(event) {
     event.preventDefault();
 
-    const id = document.getElementById("offerId").value;
+    const form = document.getElementById("offerForm");
+    const id = document.getElementById("offerId").value || form.dataset.editingId || "";
     const discountType = document.getElementById("offerType").value;
 
     const payload = {
@@ -1308,6 +1309,7 @@ function editOffer(offerId) {
     if (!offer) return;
 
     document.getElementById("offerId").value = offer.id;
+    document.getElementById("offerForm").dataset.editingId = offer.id;
     document.getElementById("offerTitle").value = offer.title || "";
     document.getElementById("offerCode").value = offer.coupon_code || "";
     document.getElementById("offerDescription").value = offer.description || "";
@@ -1329,6 +1331,7 @@ function resetOfferForm() {
 
     form.reset();
     document.getElementById("offerId").value = "";
+    delete document.getElementById("offerForm").dataset.editingId;
     document.getElementById("offerActive").checked = true;
     document.getElementById("offerFormTitle").textContent = "Create New Offer";
     document.getElementById("offerSubmitButton").textContent = "Save Offer";
