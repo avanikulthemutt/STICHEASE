@@ -2570,9 +2570,16 @@ def ensure_support_tables(cursor):
         ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1
     """)
     cursor.execute("""
-        INSERT IGNORE INTO support_staff (full_name, email, password_hash)
+        INSERT INTO support_staff (full_name, email, password_hash)
         VALUES (%s, %s, %s)
-    """, ("Demo Support Staff", "support.demo@stitchease.com", "pbkdf2:sha256:1000000$w587Chg2znqp45av$1cf8206d99db9cb7408f581df4ba2fa525ab65ecadd0ae09aea5eb6e9c21a773"))
+        ON DUPLICATE KEY UPDATE
+        full_name = VALUES(full_name),
+        password_hash = VALUES(password_hash)
+    """, (
+        "Nisarga",
+        "nisarga@stitchease.com",
+        "pbkdf2:sha256:600000$QYU9HwSqxZTnw2Kg$82e186d9255a4d8f568de9f9c423664db80ee7805e940976379ccb7947db7402"
+    ))
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS support_customer_verification (
             customer_id INT PRIMARY KEY,
