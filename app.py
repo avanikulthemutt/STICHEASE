@@ -2591,6 +2591,27 @@ def ensure_support_tables(cursor):
                 ON UPDATE CURRENT_TIMESTAMP
         )
     """)
+    # NISARGA_SUPPORT_SAMPLE_TICKETS
+    cursor.execute("""
+        INSERT INTO support_tickets (customer_id, subject, message, reply, status)
+        SELECT c.id, d.subject, d.message, d.reply, d.status
+        FROM (SELECT id FROM customers ORDER BY id LIMIT 1) c
+        CROSS JOIN (
+            SELECT 'DEMO - Order delivery update' subject,
+                   'Customer requested an update on order delivery.' message,
+                   'Our team is checking the delivery status.' reply, 'Open' status
+            UNION ALL
+            SELECT 'DEMO - Measurement confirmation',
+                   'Customer requested confirmation of stitching measurements.',
+                   'Measurements are being reviewed by our team.', 'In Progress'
+            UNION ALL
+            SELECT 'DEMO - Fabric selection assistance',
+                   'Customer requested help choosing a fabric.',
+                   'Fabric suggestions have been shared.', 'Resolved'
+        ) d
+        WHERE NOT EXISTS (SELECT 1 FROM support_tickets t
+                          WHERE t.customer_id = c.id AND t.subject = d.subject)
+    """)
 
 
 # ADMIN: CREATE SUPPORT STAFF ACCOUNT
